@@ -1610,7 +1610,7 @@ FWSEPIA;
     {
         $ext = (string) $this->getPreference(self::PREF_FAVICON_EXT, '');
 
-        if ($ext === '' || !is_file($this->bannerDir() . 'favicon.' . $ext)) {
+        if ($ext === '' || !isset(self::FAVICON_EXTENSIONS[$ext]) || !is_file($this->bannerDir() . 'favicon.' . $ext)) {
             return '';
         }
 
@@ -3610,11 +3610,8 @@ JS;
             $ext          = (string) $this->getPreference(self::PREF_FAVICON_EXT, '');
             $type         = self::FAVICON_EXTENSIONS[$ext] ?? '';
 
-            if ($type === '') {
-                $favicon_url = '';
-            }
             $favicon_head = '<link rel="icon" href="' . e($favicon_url) . '"'
-                . ($type !== '' ? ' type="' . $type . '"' : '') . '>';
+                . ' type="' . $type . '">';
             // webtrees émet aussi ses favicons par défaut (favicon-32.png,
             // favicon-192.png, apple-touch-icon) : le navigateur pourrait
             // les préférer au nôtre. On les RETIRE du DOM quand un favicon
@@ -6545,6 +6542,10 @@ JS;
 
         arsort($shown);
 
+        if ($shown === []) {
+            return '';
+        }
+
         $max = max($shown);
 
         if ($max < 1) {
@@ -7189,7 +7190,7 @@ JS;
             }
 
             if ($fact->place()->gedcomName() !== '') {
-                $parts[] = e($fact->place()->shortName());
+                $parts[] = $fact->place()->shortName();
             }
 
             if ($parts !== []) {
