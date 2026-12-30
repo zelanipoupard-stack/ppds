@@ -1,0 +1,202 @@
+<?php
+
+/**
+ * Vue « Annuaire » (module ppds).
+ * Chemin d'installation : modules_v4/ppds/resources/views/annuaire.phtml
+ *
+ * Variables reçues :
+ *  $title, $tree, $module, $action, $form_action, $mode, $rows, $total, $min_age
+ *
+ * Modes :
+ *  - 'person'  : $rows = [['cell' => …], …] vivants AVEC coordonnées ;
+ *  - 'couple'  : $rows = [['members' => [cell, cell]], …] ;
+ *  - 'missing' : vivants SANS coordonnées, à relancer.
+ *
+ * v1.1.9 : chaque $cell porte en plus :
+ *  - 'raw'      => valeurs brutes des coordonnées (pré-remplissage) ;
+ *  - 'editable' => bool (droit de modification webtrees sur cette fiche).
+ * Édition des coordonnées en ligne (formulaire POST, même URL, jeton CSRF).
+ *
+ * NB : I18N doit être importé explicitement ; e() et route() sont globales.
+ */
+
+use Fisharebest\Webtrees\I18N;
+
+?>
+
+<h2>
+    <?= e($title) ?>
+    <span class="badge text-bg-secondary ms-2"><?= I18N::translate('réservé aux membres') ?></span>
+</h2>
+
+<p class="text-muted">
+    <?= I18N::translate('Coordonnées des personnes vivantes de l’arbre, tirées des fiches webtrees (faits « Adresse », « Téléphone », « E-mail » au niveau de la personne). Le bouton ✏️ apparaît uniquement si votre compte webtrees peut modifier la fiche.') ?>
+    <?= I18N::translate('Les enfants de moins de %s ans ne sont pas listés.', I18N::number($min_age)) ?>
+</p>
+
+<?php
+/** Petit formulaire d'édition des coordonnées d'une fiche (v1.1.9). */
+$annuaire_edit_form = static function (array $c, string $mode): string {
+    if (empty($c['editable'])) {
+        return '';
+    }
+
+    $raw = $c['raw'];
+
+    $field = static function (string $label, string $name, string $value, string $type = 'text') use ($c): string {
+        $control = $type === 'textarea'
+            ? '<textarea class="form-control form-control-sm" name="' . $name . '" rows="2">' . e($value) . '</textarea>'
+            : '<input type="' . $type . '" class="form-control form-control-sm" name="' . $name . '" value="' . e($value) . '">';
+
+        return '<div class="row mb-1">'
+            . '<label class="col-4 col-form-label pt-0 small">' . e($label) . '</label>'
+            . '<div class="col-8">' . $control . '</div>'
+            . '</div>';
+    };
+
+    return '<details class="wt-annuaire-edit d-print-none">'
+        . '<summary title="' . e(I18N::translate('Modifier ces coordonnées')) . '">✏️</summary>'
+        . '<form method="post" action="" class="wt-annuaire-form mt-1 p-2 border rounded">'
+        . csrf_field()
+        . '<input type="hidden" name="ppds_contact_save" value="1">'
+        . '<input type="hidden" name="mode" value="' . e($mode) . '">'
+        . '<input type="hidden" name="xref" value="' . e($c['xref']) . '">'
+        . $field('Adresse', 'adresse', $raw['adresse'], 'textarea')
+        . $field('Code postal', 'postal', $raw['postal'])
+        . $field('Ville', 'ville', $raw['ville'])
+        . $field('Pays', 'pays', $raw['pays'])
+        . $field('Téléphone', 'telephone', $raw['telephone'])
+        . $field('Adresse mail', 'courriel', $raw['courriel'], 'email')
+        . '<button type="submit" class="btn btn-primary btn-sm">' . e(I18N::translate('Enregistrer')) . '</button>'
+        . '</form>'
+        . '</details>';
+};
+?>
+
+<!-- action="" : le navigateur soumet vers l'URL courante TELLE QUELLE
+     (query « route=... » conservée par un POST). -->
+<form method="post" action="" class="d-print-none mb-2">
+    <?= csrf_field() ?>
+    <div class="row align-items-end">
+        <div class="col-auto">
+            <label class="form-label mb-0"><?= I18N::translate('Mode d’affichage') ?></label>
+            <select name="mode" class="form-select form-select-sm">
+                <option value="person" <?= $mode === 'person' ? 'selected' : '' ?>><?= I18N::translate('Annuaire — une ligne par personne') ?></option>
+                <option value="couple" <?= $mode === 'couple' ? 'selected' : '' ?>><?= I18N::translate('Annuaire — une ligne par couple') ?></option>
+                <option value="missing" <?= $mode === 'missing' ? 'selected' : '' ?>><?= I18N::translate('Vivants sans coordonnées (à relancer)') ?></option>
+            </select>
+        </div>
+        <div class="col-auto">
+            <button type="submit" class="btn btn-secondary btn-sm"><?= I18N::translate('Afficher') ?></button>
+            <button type="button" class="btn btn-secondary btn-sm" onclick="window.print()"><?= I18N::translate('Imprimer') ?></button>
+        </div>
+    </div>
+</form>
+
+<p>
+    <?= I18N::translate('Vivants recensés (hors moins de %s ans)', I18N::number($min_age)) ?> : <?= e($total) ?>
+    — <strong><?= I18N::translate('Lignes affichées') ?> : <?= count($rows) ?></strong>
+</p>
+
+<div class="table-responsive">
+<table class="table table-bordered table-sm wt-annuaire-table" style="width: 100%;">
+    <thead>
+        <tr>
+            <?php if ($mode !== 'missing') : ?>
+                <th><?= I18N::translate('Nom') ?></th>
+                <th><?= I18N::translate('Téléphone') ?></th>
+                <th><?= I18N::translate('E-mail') ?></th>
+                <th><?= I18N::translate('Adresse postale') ?></th>
+            <?php endif ?>
+            <?php if ($mode === 'couple') : ?>
+                <th><?= I18N::translate('Époux / épouse') ?></th>
+            <?php endif ?>
+            <?php if ($mode === 'missing') : ?>
+                <th><?= I18N::translate('Personne à relancer') ?></th>
+                <th><?= I18N::translate('Âge approché') ?></th>
+            <?php endif ?>
+        </tr>
+    </thead>
+    <tbody>
+        <?php if ($mode === 'person') : ?>
+            <?php foreach ($rows as $row) : $c = $row['cell'] ?>
+                <tr>
+                    <td class="wt-annuaire-nom">
+                        <a href="<?= e($c['url']) ?>"><?= $c['name'] /* HTML webtrees (spans NAME/SURN) */ ?></a>
+                        <?= $annuaire_edit_form($c, $mode) ?>
+                    </td>
+                    <td><?= $c['phone'] !== '' ? $c['phone'] : '—' ?></td>
+                    <td><?= $c['email'] !== '' ? $c['email'] : '—' ?></td>
+                    <td><?= $c['addr'] !== '' ? $c['addr'] : '—' ?></td>
+                </tr>
+            <?php endforeach ?>
+        <?php elseif ($mode === 'couple') : ?>
+            <?php foreach ($rows as $row) : $a = $row['members'][0]; $b = $row['members'][1] ?>
+                <tr>
+                    <td class="wt-annuaire-nom">
+                        <a href="<?= e($a['url']) ?>"><?= $a['name'] ?></a>
+                    </td>
+                    <td><?= $a['phone'] !== '' ? $a['phone'] : '—' ?></td>
+                    <td><?= $a['email'] !== '' ? $a['email'] : '—' ?></td>
+                    <td><?= $a['addr'] !== '' ? $a['addr'] : '—' ?></td>
+                    <td class="wt-annuaire-couple">
+                        <div class="wt-annuaire-conjoint"><a href="<?= e($b['url']) ?>"><?= $b['name'] ?></a></div>
+                        <div class="small"><?= $b['phone'] !== '' ? '📞 ' . $b['phone'] : '' ?></div>
+                        <div class="small"><?= $b['email'] !== '' ? '✉️ ' . $b['email'] : '' ?></div>
+                        <div class="small"><?= $b['addr'] !== '' ? $b['addr'] : '' ?></div>
+                    </td>
+                </tr>
+            <?php endforeach ?>
+        <?php else : ?>
+            <?php foreach ($rows as $row) : $c = $row['cell'] ?>
+                <tr>
+                    <td class="wt-annuaire-nom">
+                        <a href="<?= e($c['url']) ?>"><?= $c['name'] ?></a>
+                        <div class="small text-muted"><?= e($c['xref']) ?></div>
+                        <?= $annuaire_edit_form($c, $mode) ?>
+                    </td>
+                    <td><?= $c['age'] >= 0 ? e((string) $c['age']) . ' ans' : '—' ?></td>
+                </tr>
+            <?php endforeach ?>
+        <?php endif ?>
+    </tbody>
+</table>
+</div>
+
+<style>
+    .wt-annuaire-table td {
+        white-space: normal;
+        vertical-align: top;
+    }
+    .wt-annuaire-nom {
+        min-width: 160px;
+    }
+    .wt-annuaire-couple {
+        max-width: 260px;
+        background: rgba(0, 0, 0, 0.02);
+    }
+    .wt-annuaire-conjoint {
+        font-weight: bold;
+    }
+    .wt-annuaire-edit summary {
+        cursor: pointer;
+        list-style: none;
+        display: inline-block;
+        margin-top: 2px;
+    }
+    .wt-annuaire-edit summary::-webkit-details-marker {
+        display: none;
+    }
+    .wt-annuaire-form {
+        max-width: 340px;
+        background: rgba(0, 0, 0, 0.02);
+    }
+    @media print {
+        .wt-annuaire-table {
+            font-size: 10pt;
+        }
+        form, .d-print-none, .wt-annuaire-edit {
+            display: none !important;
+        }
+    }
+</style>

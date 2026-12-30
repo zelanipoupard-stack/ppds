@@ -1,0 +1,252 @@
+/* =====================================================================
+   PPDS — styles du bloc d'accueil (à placer dans
+   modules_v4/ppds/resources/css/ppds-accueil.css)
+   Chargé automatiquement par le module (route ppds-css).
+   Ne pas mettre ici le CSS « site » (bandeau, menus, guides, fiche…).
+   ===================================================================== */
+
+/* ==================== SECTION RECORDS ==================== */
+.rec-grille {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  justify-content: center;
+  margin: 0 0 12px 0;
+}
+.rec-grille > div {
+  flex: 1 1 46%;
+  min-width: 0;
+  text-align: center;
+  background: rgba(255,255,255,0.6);
+  border-radius: 12px;
+  padding: 16px 12px;
+}
+.rec-age { font-size: 2.2em; font-weight: bold; line-height: 1.1; }
+.rec-titre { font-size: 0.9em; color: #8a7a68; margin-bottom: 4px; }
+.rec-f { border-bottom: 4px solid #ec407a; }
+.rec-f .rec-age { color: #c2185b; }
+.rec-m { border-bottom: 4px solid #42a5f5; }
+.rec-m .rec-age { color: #1976d2; }
+
+@media (max-width: 768px) {
+  .rec-grille > div { flex: 1 1 46%; padding: 12px 8px; }
+  .rec-age { font-size: 1.7em; }
+}
+
+/* Éventail injecté (module PPDS) */
+@media (max-width: 768px) {
+  #ppds-fan-wrap iframe { height: 450px !important; }
+}
+
+/* ==================== BLOC ACCUEIL ==================== */
+.accueil {
+  --acc-rose: #c2185b;
+  --acc-rose-bord: #f8bbd0;
+  --acc-rose-bord2: #ec407a;
+  --acc-brun: #6b5d52;
+  --acc-brun-clair: #8a7a68;
+  --acc-sable: #f0e2cf;
+  max-width: 820px;
+  margin: 0 auto;
+  line-height: 1.7;
+  font-size: 1.05em;
+}
+.accueil h2 {
+  text-align: center;
+  color: var(--acc-rose);
+  border-bottom: 3px solid var(--acc-rose-bord);
+  padding-bottom: 10px;
+  margin-top: 0;
+}
+.accueil-intro {
+  text-align: center;
+  font-style: italic;
+  color: var(--acc-brun);
+  margin-bottom: 30px;
+}
+.accueil-citation {
+  border-left: 4px solid var(--acc-rose-bord2);
+  margin: 30px 40px;
+  padding: 16px 24px;
+  font-style: italic;
+  color: #5d4a3a;
+  background: #faf6f0;
+  border-radius: 0 8px 8px 0;
+}
+.accueil-sep { border: none; border-top: 2px solid var(--acc-sable); margin: 35px 0; }
+.accueil-maj { text-align: right; font-style: italic; color: var(--acc-brun-clair); }
+
+/* Encadré des origines */
+.accueil-origines {
+  text-align: center;
+  margin: 30px 0;
+  padding: 22px 16px;
+  background: rgba(255,255,255,0.55);
+  border-radius: 14px;
+  border: 2px dashed #f48fb1;
+  max-width: 100%;
+}
+.accueil-origines .accueil-etiquette { font-size: 0.95em; color: var(--acc-brun); }
+.accueil-origines .accueil-annee {
+  font-size: 3em;
+  font-weight: bold;
+  color: var(--acc-rose);
+  line-height: 1.1;
+}
+
+/* Carte des chiffres clés */
+.accueil-chiffres {
+  text-align: center;
+  background: #fffdf9;
+  border: 1px solid var(--acc-sable);
+  border-radius: 14px;
+  padding: 22px 26px;
+  margin: 30px 0;
+}
+.accueil-chiffres .accueil-total { font-size: 1.1em; }
+.accueil-chiffres strong { color: var(--acc-rose); font-size: 1.3em; }
+.accueil-legende { margin-top: 16px; color: var(--acc-brun); font-size: 0.95em; }
+
+/* Encarts à bord gauche (naissance, décès, famille, mariages) */
+.accueil-encart {
+  margin: 30px 0;
+  padding: 16px 22px;
+  border-radius: 0 10px 10px 0;
+}
+.accueil-encart p { margin: 0; }
+.accueil-naissance { background: #fff; border: 1px solid var(--acc-rose-bord); border-left: 5px solid var(--acc-rose-bord2); }
+.accueil-deces { background: #f9f4ec; border: 1px solid #e0d5c3; border-left: 5px solid #b0a08e; }
+.accueil-famille { background: #f4faf4; border: 1px solid #cde8cd; border-left: 5px solid #4caf50; }
+.accueil-mariages { background: #fdf5f8; border: 1px solid #f3d6e3; border-left: 5px solid var(--acc-rose); }
+.accueil-mariages h3 { text-align: center; color: var(--acc-rose); margin: 10px 0 15px; }
+.accueil-mariages p { margin: 0 0 12px 0; }
+.accueil-duo { width: 100%; border-collapse: separate; border-spacing: 10px 0; }
+.accueil-duo td {
+  width: 50%;
+  vertical-align: top;
+  background: rgba(255,255,255,0.6);
+  border-radius: 12px;
+  padding: 14px 18px;
+}
+.accueil-duo .accueil-legende { color: var(--acc-brun-clair); font-size: 0.9em; margin: 0; }
+
+/* Encadré sources */
+.accueil-sources {
+  width: fit-content;
+  max-width: 100%;
+  white-space: nowrap;
+  margin: 45px auto 0;
+  padding: 14px 22px;
+  background: #faf5ee;
+  border: 1px solid var(--acc-sable);
+  border-radius: 10px;
+  text-align: center;
+  font-size: 0.95em;
+}
+.accueil-merci { text-align: center; font-style: italic; }
+
+/* Côté unions : les deux cartes s'empilent sur smartphone
+   (un <table> ne peut pas rétrécir sous la largeur de son contenu :
+   on transforme les cellules en blocs empilés). */
+@media (max-width: 768px) {
+  .accueil-duo,
+  .accueil-duo tbody,
+  .accueil-duo tr,
+  .accueil-duo td {
+    display: block;
+    width: 100% !important;
+  }
+  .accueil-duo td {
+    margin-bottom: 10px;
+    box-sizing: border-box;
+  }
+}
+
+@media (max-width: 768px) {
+  .accueil-citation { margin: 20px 10px; }
+  .accueil-sources { white-space: normal; }
+}
+
+/* ==================== INFOBULLE " ? " ==================== */
+.pt-infobulle {
+  position: relative;
+  cursor: help;
+  margin-left: 4px;
+  color: var(--acc-rose, #c2185b);
+  font-weight: bold;
+}
+.pt-infobulle .bulle-txt {
+  display: none;
+}
+.pt-infobulle:hover .bulle-txt,
+.pt-infobulle:focus .bulle-txt,
+.pt-infobulle:active .bulle-txt {
+  display: block;
+  position: absolute;
+  left: 50%;
+  bottom: 150%;
+  transform: translateX(-50%);
+  width: min(340px, 80vw);
+  padding: 10px 14px;
+  background: #fffdf9;
+  color: #3d3630 !important;
+  font-weight: normal;
+  font-size: 12px;
+  font-style: normal;
+  line-height: 1.5;
+  text-align: left;
+  border: 1px solid var(--acc-sable, #f0e2cf);
+  border-left: 4px solid var(--acc-rose, #c2185b);
+  border-radius: 8px;
+  box-shadow: 0 4px 12px rgba(138,111,91,.25);
+  z-index: 9999;
+  white-space: normal;
+}
+
+/* === Ressources généalogiques : chaque thème sur 3 colonnes === */
+.pt-ressources .pt-theme {
+	column-count: 3;
+	column-gap: 28px;
+	column-rule: 1px solid #e5ded4;
+	margin-bottom: 10px;
+}
+.pt-ressources h3 {
+	margin-left: 0;
+	margin-right: 0;
+}
+.pt-ressources ul {
+	margin-top: 4px;
+	padding-left: 18px;
+}
+.pt-ressources li {
+	break-inside: avoid;
+	margin-bottom: 4px;
+}
+/* Écrans étroits : 2 puis 1 colonne */
+@media (max-width: 1100px) {
+	.pt-ressources .pt-theme { column-count: 2; }
+}
+@media (max-width: 700px) {
+	.pt-ressources .pt-theme { column-count: 1; }
+}
+
+/* ==================== BARRE LATÉRALE SOSA (fiches) ==================== */
+.ppds-sosa-sidebar {
+	text-align: center;
+	padding: 6px 4px;
+}
+.ppds-sosa-sidebar-main {
+	font-size: 1.6em;
+	line-height: 1.2;
+}
+.ppds-sosa-sidebar-main strong { color: var(--acc-rose, #c2185b); }
+.ppds-sosa-sidebar-label { font-size: 0.55em; color: #8a7a68; text-transform: uppercase; letter-spacing: 1px; }
+.ppds-sosa-sidebar-gen { margin-top: 4px; font-size: 1.05em; }
+.ppds-sosa-sidebar-path {
+	margin-top: 6px;
+	font-family: monospace;
+	font-size: 0.95em;
+	color: #8a7a68;
+	word-break: break-all;
+}
+.ppds-sosa-sidebar-hint { font-size: 0.9em; color: #8a7a68; font-style: italic; text-align: center; margin: 0; }
