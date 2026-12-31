@@ -1322,7 +1322,7 @@ FWSEPIA;
         $pages_html = '';
         if ($pages_items !== []) {
             $pages_html = '<div class="wt-footer wt-footer-pages text-center my-1" style="display:block;clear:both;">'
-                . implode(' ' . $tree_emoji . ' ', $pages_items)
+                . implode(' <span class="ppds-footer-separator">' . $tree_emoji . '</span> ', $pages_items)
                 . '</div>';
         }
 
