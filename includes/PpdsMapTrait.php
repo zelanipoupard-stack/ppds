@@ -606,19 +606,28 @@ trait PpdsMapTrait
 
     var layers = [];
     MARKERS.forEach(function (p) {
-      var m = L.circleMarker([p.lat, p.lon], {
-        radius: p.r, weight: 2,
-        color: p.color, fillColor: p.color, fillOpacity: p.fill
-      });
-      m.bindPopup(p.popup, { maxHeight: 220 });
+      var m;
       if (p.count > 1) {
-        m.bindTooltip(String(p.count), {
-          permanent: true,
-          direction: 'center',
-          className: 'ppds-map-count'
+        m = L.marker([p.lat, p.lon], {
+          icon: L.divIcon({
+            className: 'ppds-map-cluster',
+            html: '<span class="ppds-map-cluster-number">' + p.count + '</span>',
+            iconSize: [p.r * 2, p.r * 2],
+            iconAnchor: [p.r, p.r]
+          })
+        });
+      } else {
+        m = L.circleMarker([p.lat, p.lon], {
+          radius: p.r, weight: 2,
+          color: p.color, fillColor: p.color, fillOpacity: p.fill
         });
       }
+      m.bindPopup(p.popup, { maxHeight: 220 });
       m.addTo(map);
+      if (p.count > 1) {
+        var element = m.getElement();
+        if (element) { element.style.borderColor = p.color; }
+      }
       layers.push(m);
     });
 
@@ -707,15 +716,15 @@ HTML;
             . $reset
             . '<ul class="list-unstyled mb-0">' . $items . '</ul>'
             . '<div>' . sprintf('%d événement(s) géolocalisé(s).', $facts_total) . '</div>'
-            . '<div class="small text-muted">La taille de base est de 5 px pour Sosa et 10 px pour les branches ; elle augmente avec le nombre d’événements au même lieu. Les points proches sont regroupés au sein de chaque série.</div>'
+            . '<div class="small text-muted">La taille de base est de 5 px pour Sosa et 10 px pour les branches ; elle augmente avec le nombre d’événements au même lieu. Les points proches sont regroupés au sein de chaque série : les groupes sont noirs avec le nombre en blanc et un liseré de la couleur de la série.</div>'
             . '</div>'
             . '<style>'
             . '.ppds-legend-item{display:flex;align-items:center;gap:.4rem;margin-bottom:.3rem;min-width:0;}'
             . '.ppds-badge{width:12px;height:12px;border:1px solid rgba(0,0,0,.25);padding:0;vertical-align:middle;flex:0 0 auto;}'
             . '.ppds-badge-link{display:inline-block;cursor:pointer;}'
             . '.ppds-badge-link[aria-current="true"]{outline:2px solid #333;outline-offset:1px;}'
-            . '.ppds-map-count{background:transparent;border:0;box-shadow:none;color:#fff;font-size:10px;font-weight:bold;text-shadow:0 0 2px #000;}'
-            . '.ppds-map-count::before{display:none;}'
+            . '.ppds-map-cluster{display:flex;align-items:center;justify-content:center;box-sizing:border-box;border:2px solid #222;border-radius:50%;background:#222;color:#fff;box-shadow:0 0 0 1px rgba(255,255,255,.65);}'
+            . '.ppds-map-cluster-number{color:#fff;font-size:10px;font-weight:bold;line-height:1;text-shadow:0 0 2px #000;}'
             . '.ppds-label{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.9rem;}'
             . '.ppds-legend-item a{font-size:.9rem;}'
             . '.ppds-confidential{font-size:.9rem;cursor:help;}'
