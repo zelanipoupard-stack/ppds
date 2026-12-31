@@ -396,6 +396,8 @@ trait PpdsThemeTrait
             $colors = [
                 'background' => '#eee1c2',
                 'card' => '#f8f0d9',
+                'header' => '#ece1cc',
+                'headerText' => '#3a2f24',
                 'text' => '#3a2f24',
                 'primary' => '#5b4632',
                 'link' => '#8a4a1f',
@@ -407,6 +409,8 @@ trait PpdsThemeTrait
             $colors = [
                 'background' => $variables['--fa-bg'],
                 'card' => $variables['--fa-card'],
+                'header' => $variables['--fa-header-bg'],
+                'headerText' => $variables['--fa-header-fg'],
                 'text' => $variables['--fa-fg'],
                 'primary' => $variables['--fa-primary'],
                 'link' => $variables['--fa-link'],
