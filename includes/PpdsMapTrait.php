@@ -545,6 +545,19 @@ trait PpdsMapTrait
                 . $legend;
         }
 
+        $is_fullscreen = ($_GET['ppds_map_fullscreen'] ?? null) === '1';
+        $fullscreen_query = $_GET;
+        $fullscreen_query['ppds_map_fullscreen'] = '1';
+        unset($fullscreen_query['ppds_fullscreen']);
+        $fullscreen_url = $this->mapUrl($fullscreen_query);
+        $close_query = $_GET;
+        unset($close_query['ppds_map_fullscreen']);
+        $close_url = $this->mapUrl($close_query);
+        $wrapper_class = $is_fullscreen ? 'ppds-map-wrapper ppds-map-fullscreen' : 'ppds-map-wrapper';
+        $fullscreen_control = $is_fullscreen
+            ? '<a class="btn btn-sm btn-outline-secondary ppds-map-fullscreen-button" href="' . e($close_url) . '">Fermer le plein écran</a>'
+            : '<a class="btn btn-sm btn-outline-secondary ppds-map-fullscreen-button" href="' . e($fullscreen_url) . '" target="_blank" rel="noopener">Plein écran</a>';
+
         $markers = [];
 
         foreach ($places as $p) {
@@ -573,10 +586,18 @@ trait PpdsMapTrait
         $json = json_encode($markers, JSON_UNESCAPED_UNICODE | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_TAG | JSON_HEX_AMP);
 
         return <<<HTML
-<div class="ppds-map-wrapper">
-  <div id="{$map_id}" style="height:{$height}px;border-radius:4px;z-index:0;"></div>
+<div class="{$wrapper_class}">
+  {$fullscreen_control}
+  <div id="{$map_id}" class="ppds-map-canvas" style="height:{$height}px;border-radius:4px;z-index:0;"></div>
   {$legend}
 </div>
+<style>
+.ppds-map-wrapper{position:relative;}
+.ppds-map-fullscreen-button{position:absolute;top:.5rem;right:.5rem;z-index:1000;}
+.ppds-map-fullscreen{position:fixed!important;inset:0!important;z-index:2147483000!important;display:flex;flex-direction:column;background:#fff!important;padding:.75rem!important;overflow:hidden!important;}
+.ppds-map-fullscreen .ppds-map-canvas{flex:1 1 auto;height:auto!important;min-height:0;}
+.ppds-map-fullscreen .ppds-legend{flex:0 0 auto;max-height:30vh;overflow:auto;}
+</style>
 <script>
 (function () {
   var LEAFLET_JS  = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js';
@@ -712,11 +733,16 @@ HTML;
             );
         }
 
+        $info_text = 'La taille de base est de 5 px pour Sosa et 10 px pour les branches ; elle augmente avec le nombre d’événements au même lieu. Les points proches sont regroupés au sein de chaque série : les groupes sont noirs avec le nombre en blanc et un liseré de la couleur de la série.';
+        $info = '<details class="ppds-map-info">'
+            . '<summary class="ppds-map-info-summary" aria-label="Explication de la carte" title="Explication de la carte">?</summary>'
+            . '<div class="ppds-map-info-popup">' . e($info_text) . '</div>'
+            . '</details>';
+
         return '<div class="ppds-legend mt-2">'
             . $reset
             . '<ul class="list-unstyled mb-0">' . $items . '</ul>'
-            . '<div>' . sprintf('%d événement(s) géolocalisé(s).', $facts_total) . '</div>'
-            . '<div class="small text-muted">La taille de base est de 5 px pour Sosa et 10 px pour les branches ; elle augmente avec le nombre d’événements au même lieu. Les points proches sont regroupés au sein de chaque série : les groupes sont noirs avec le nombre en blanc et un liseré de la couleur de la série.</div>'
+            . '<div>' . sprintf('%d événement(s) géolocalisé(s).', $facts_total) . ' ' . $info . '</div>'
             . '</div>'
             . '<style>'
             . '.ppds-legend-item{display:flex;align-items:center;gap:.4rem;margin-bottom:.3rem;min-width:0;}'
@@ -725,6 +751,11 @@ HTML;
             . '.ppds-badge-link[aria-current="true"]{outline:2px solid #333;outline-offset:1px;}'
             . '.ppds-map-cluster{display:flex;align-items:center;justify-content:center;box-sizing:border-box;border:2px solid #222;border-radius:50%;background:#222;color:#fff;box-shadow:0 0 0 1px rgba(255,255,255,.65);}'
             . '.ppds-map-cluster-number{color:#fff;font-size:10px;font-weight:bold;line-height:1;text-shadow:0 0 2px #000;}'
+            . '.ppds-map-info{position:relative;display:inline-block;margin-left:.35rem;}'
+            . '.ppds-map-info-summary{display:inline-flex;align-items:center;justify-content:center;width:1.25rem;height:1.25rem;border:1px solid #777;border-radius:50%;cursor:pointer;list-style:none;font-size:.8rem;font-weight:bold;line-height:1;}'
+            . '.ppds-map-info-summary::-webkit-details-marker{display:none;}'
+            . '.ppds-map-info[open] .ppds-map-info-summary{background:#333;color:#fff;border-color:#333;}'
+            . '.ppds-map-info-popup{position:absolute;left:0;top:1.6rem;z-index:1000;width:22rem;max-width:80vw;padding:.6rem;background:#fff;border:1px solid #bbb;border-radius:.25rem;box-shadow:0 .2rem .6rem rgba(0,0,0,.2);font-size:.85rem;font-weight:normal;}'
             . '.ppds-label{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.9rem;}'
             . '.ppds-legend-item a{font-size:.9rem;}'
             . '.ppds-confidential{font-size:.9rem;cursor:help;}'
