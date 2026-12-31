@@ -71,6 +71,18 @@ $annuaire_edit_form = static function (array $c, string $mode): string {
         . '</form>'
         . '</details>';
 };
+
+$annuaire_branch_badges = static function (array $c): string {
+    $html = '';
+
+    foreach ($c['branches'] ?? [] as $branch) {
+        $html .= '<span class="badge ms-1" style="background-color:' . e($branch['color']) . ';color:#fff;" title="'
+            . e(I18N::translate('Branche')) . ' Sosa ' . e((string) $branch['sosa']) . '">'
+            . e($branch['label']) . '</span>';
+    }
+
+    return $html;
+};
 ?>
 
 <!-- action="" : le navigateur soumet vers l'URL courante TELLE QUELLE
@@ -123,6 +135,7 @@ $annuaire_edit_form = static function (array $c, string $mode): string {
                 <tr>
                     <td class="wt-annuaire-nom">
                         <a href="<?= e($c['url']) ?>"><?= $c['name'] /* HTML webtrees (spans NAME/SURN) */ ?></a>
+                        <?= $annuaire_branch_badges($c) ?>
                         <?php if ($c['birth_date'] !== '') : ?>
                             <div class="small text-muted"><?= I18N::translate('Naissance') ?> : <?= e($c['birth_date']) ?></div>
                         <?php endif ?>
@@ -138,6 +151,7 @@ $annuaire_edit_form = static function (array $c, string $mode): string {
                 <tr>
                     <td class="wt-annuaire-nom">
                         <a href="<?= e($a['url']) ?>"><?= $a['name'] ?></a>
+                        <?= $annuaire_branch_badges($a) ?>
                         <?php if ($a['birth_date'] !== '') : ?>
                             <div class="small text-muted"><?= I18N::translate('Naissance') ?> : <?= e($a['birth_date']) ?></div>
                         <?php endif ?>
@@ -146,7 +160,7 @@ $annuaire_edit_form = static function (array $c, string $mode): string {
                     <td><?= $a['email'] !== '' ? $a['email'] : '—' ?></td>
                     <td><?= $a['addr'] !== '' ? $a['addr'] : '—' ?></td>
                     <td class="wt-annuaire-couple">
-                        <div class="wt-annuaire-conjoint"><a href="<?= e($b['url']) ?>"><?= $b['name'] ?></a></div>
+                        <div class="wt-annuaire-conjoint"><a href="<?= e($b['url']) ?>"><?= $b['name'] ?></a><?= $annuaire_branch_badges($b) ?></div>
                         <?php if ($b['birth_date'] !== '') : ?>
                             <div class="small text-muted"><?= I18N::translate('Naissance') ?> : <?= e($b['birth_date']) ?></div>
                         <?php endif ?>
@@ -161,6 +175,7 @@ $annuaire_edit_form = static function (array $c, string $mode): string {
                 <tr>
                     <td class="wt-annuaire-nom">
                         <a href="<?= e($c['url']) ?>"><?= $c['name'] ?></a>
+                        <?= $annuaire_branch_badges($c) ?>
                         <div class="small text-muted"><?= e($c['xref']) ?></div>
                         <?= $annuaire_edit_form($c, $mode) ?>
                     </td>

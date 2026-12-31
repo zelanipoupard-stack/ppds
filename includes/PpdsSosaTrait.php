@@ -168,6 +168,40 @@ trait PpdsSosaTrait
         return $branches;
     }
 
+    private function branchMemberships(Tree $tree, int|null $access_level = null): array
+    {
+        static $cache = [];
+
+        $cache_key = $tree->id() . '|' . ($access_level ?? Auth::accessLevel($tree));
+
+        if (isset($cache[$cache_key])) {
+            return $cache[$cache_key];
+        }
+
+        $memberships = [];
+
+        foreach ($this->sosaBranches($tree, $access_level) as $branch) {
+            $founder = Registry::individualFactory()->make($branch['xref'], $tree);
+
+            if (!$founder instanceof Individual || !$founder->canShow($access_level) || !$founder->canShowName($access_level)) {
+                continue;
+            }
+
+            $people = $this->descendants($founder, self::MAX_PEOPLE_PER_SERIES, $access_level);
+            $people[$founder->xref()] = $founder;
+
+            foreach ($people as $person) {
+                $memberships[$person->xref()][] = [
+                    'sosa'  => $branch['sosa'],
+                    'label' => $branch['label'],
+                    'color' => $this->sosaColor($branch['sosa']),
+                ];
+            }
+        }
+
+        return $cache[$cache_key] = $memberships;
+    }
+
     /**
      * Le plus ancien individu portant ce patronyme et ce sexe, selon le niveau d’accès,
      * éventuellement parmi ceux dont le lieu de naissance est renseigné.
