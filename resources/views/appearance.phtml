@@ -50,7 +50,7 @@ $color_fields = [
     <div id="ppds-preview" class="p-3 border rounded">
       <h4 class="ppds-preview-title">Titre d’exemple</h4>
       <div class="ppds-preview-card p-3 border rounded">
-        <p>Texte d’exemple avec un <span class="ppds-preview-link">lien</span>.</p>
+        <p><span class="ppds-preview-description"><?= e($preview[$palette]['description'] ?? 'Description du thème') ?></span>, et voici ce que donne un <span class="ppds-preview-link">lien</span>.</p>
         <button type="button" class="btn btn-sm ppds-preview-button">Bouton</button>
       </div>
     </div>
@@ -90,6 +90,7 @@ $color_fields = [
       colors[key] = input ? input.value : previews.custom[key];
     });
     colors.buttonText = isDark(colors.button) ? '#ffffff' : '#1f2937';
+    colors.description = previews.custom.description || 'Vos propres couleurs';
 
     return colors;
   }
@@ -100,6 +101,7 @@ $color_fields = [
     preview.style.backgroundColor = colors.background;
     preview.style.color = colors.text;
     preview.style.borderColor = colors.border;
+    preview.querySelector('.ppds-preview-description').textContent = colors.description || 'Description du thème';
     preview.querySelector('.ppds-preview-title').style.color = colors.primary;
 
     var card = preview.querySelector('.ppds-preview-card');

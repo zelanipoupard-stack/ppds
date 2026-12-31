@@ -374,6 +374,22 @@ trait PpdsThemeTrait
         ];
     }
 
+    private function fwPaletteDescription(string $palette): string
+    {
+        return match ($palette) {
+            'sepia' => 'Papier ancien, brun et bronze',
+            'light' => 'Fond clair et bleu ardoise',
+            'dark' => 'Fond gris nuit et texte clair',
+            'coffeeandcream' => 'Crème, beige et caramel',
+            'tealtop' => 'Vert-bleu émeraude',
+            'bluelagoon' => 'Bleu ciel clair',
+            'sage' => 'Vert sauge grisé',
+            'belgianchocolate' => 'Acajou, brun rouge et crème',
+            'nocturnal' => 'Bleu nuit et lavande',
+            default => 'Vos propres couleurs',
+        };
+    }
+
     private function fwPreviewColors(string $palette): array
     {
         if ($palette === 'sepia') {
@@ -400,6 +416,7 @@ trait PpdsThemeTrait
         }
 
         $colors['buttonText'] = $this->fwIsDark($colors['button']) ? '#ffffff' : '#1f2937';
+        $colors['description'] = $this->fwPaletteDescription($palette);
 
         return $colors;
     }
