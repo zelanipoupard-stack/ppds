@@ -1,6 +1,13 @@
 <?php
+use Fisharebest\Webtrees\Http\RequestHandlers\ControlPanel;
+use Fisharebest\Webtrees\Http\RequestHandlers\ModulesAllPage;
 use Fisharebest\Webtrees\I18N;
 ?>
+<?= view('components/breadcrumbs', ['links' => [
+    route(ControlPanel::class) => I18N::translate('Control panel'),
+    route(ModulesAllPage::class) => I18N::translate('Modules'),
+    $module_admin_url => $title,
+]]) ?>
 <h2><?= e($title) ?></h2>
 <p class="small text-muted">Configurez le mail de contact et les éléments affichés par PPDS.</p>
 
