@@ -21,18 +21,20 @@ trait PpdsMapTrait
         $mode        = $this->getBlockSetting($block_id, 'mode', self::DEFAULT_MODE);
         $height      = max(240, (int) $this->getBlockSetting($block_id, 'height', self::DEFAULT_HEIGHT));
         $generations = self::GENERATIONS;
+        $access_level = Auth::check() ? null : Auth::PRIV_HIDE;
+        $is_member    = $access_level === null;
 
         // Racine de la carte : le choix du visiteur s'il en a fait un, sinon
         // l'individu par défaut de l'arbre (préférences webtrees).
         // Les BRANCHES (Sosa 8-15) restent ancrées à la racine de l'arbre,
         // conformément à la convention du site.
         // (v1.1.13 : resolveRoot() n'est plus appelé deux fois.)
-        $root = $this->resolveRoot($tree)['person'];
+        $root = $this->resolveRoot($tree, '', $access_level)['person'];
 
         // Index de repli : coordonnées des lieux partagés (_LOC).
-        $loc_index = $this->sharedPlaceIndex($tree);
+        $loc_index = $this->sharedPlaceIndex($tree, $access_level);
 
-        if ($root === null && !Auth::check()) {
+        if ($root === null && !$is_member) {
             $individuals = DB::table('individuals')
                 ->where('i_file', '=', $tree->id())
                 ->where('i_gedcom', 'LIKE', '%' . "\n" . '2 PLAC%')
@@ -42,11 +44,11 @@ trait PpdsMapTrait
             foreach ($individuals as $row) {
                 $candidate = Registry::individualFactory()->make((string) $row->i_id, $tree, $row->i_gedcom);
 
-                if (!$candidate instanceof Individual || !$candidate->canShow() || !$candidate->canShowName()) {
+                if (!$candidate instanceof Individual || !$candidate->canShow($access_level) || !$candidate->canShowName($access_level)) {
                     continue;
                 }
 
-                foreach ($this->placeFacts($candidate, $tree) as $fact) {
+                foreach ($this->placeFacts($candidate, $tree, $access_level) as $fact) {
                     $coords = $fact['coords']
                         ?? $loc_index[strtolower(trim($fact['place']))]
                         ?? $loc_index[strtolower(trim(explode(',', $fact['place'])[0]))]
@@ -67,16 +69,18 @@ trait PpdsMapTrait
         if ($xref_visiteur !== null) {
             $choisi = Registry::individualFactory()->make($xref_visiteur, $tree);
 
-            if ($choisi instanceof Individual && $choisi->canShow()) {
+            if ($choisi instanceof Individual && $choisi->canShow($access_level)) {
                 $racine_carte = $choisi;
             }
         }
 
         if ($root === null) {
-            if (!Auth::check()) {
-                return '<div class="alert alert-info m-2">'
-                    . 'La carte de dispersion ne contient aucune donnée publique pour le moment.'
-                    . '</div>';
+            if (!$is_member) {
+                $message = $access_level !== null
+                    ? 'La carte de dispersion ne contient aucune donnée géolocalisée pour le moment.'
+                    : 'La carte de dispersion ne contient aucune donnée publique pour le moment.';
+
+                return '<div class="alert alert-info m-2">' . $message . '</div>';
             }
 
             return '<div class="alert alert-warning m-2">'
@@ -89,15 +93,15 @@ trait PpdsMapTrait
         // Série « ancêtres Sosa » : centrée sur le choix du visiteur.
         if ($mode === 'sosa' || $mode === 'both') {
             if ($racine_carte !== null) {
-                $sosa = $this->sosaAncestors($racine_carte, $generations);
+                $sosa = $this->sosaAncestors($racine_carte, $generations, $access_level);
 
                 $series[] = [
                     'prefix' => 'Ancêtres de ',
-                    'name'   => $this->displayName($racine_carte),
+                    'name'   => $this->displayName($racine_carte, $access_level),
                     'color'  => self::SOSA_COLOR,
                     'sosa'   => true,
                     'people' => $sosa['people'],
-                    'url'    => $this->ancestorsUrl($racine_carte),
+                    'url'    => $is_member ? $this->ancestorsUrl($racine_carte) : '',
                 ];
             }
         }
@@ -107,22 +111,22 @@ trait PpdsMapTrait
             // Branches automatiques PPDS : une série par Sosa 8 à 15.
             // Chaque série part de l'ancêtre souche de la branche (le plus
             // éloigné sur la lignée paternelle) et couvre toute sa descendance.
-            $sosa_people = $this->sosaAncestors($root, 4)['people'];
+            $sosa_people = $this->sosaAncestors($root, 4, $access_level)['people'];
 
             for ($number = 8; $number <= 15; $number++) {
                 if (!isset($sosa_people[$number])) {
                     continue;
                 }
 
-                $ancestor = $this->paternalFounder($sosa_people[$number]);
+                $ancestor = $this->paternalFounder($sosa_people[$number], $access_level);
 
                 $series[] = [
                     'prefix' => 'Descendants de ',
-                    'name'   => $this->displayName($ancestor),
+                    'name'   => $this->displayName($ancestor, $access_level),
                     'color'  => $this->sosaColor($number),
                     'people' => [$ancestor->xref() => $ancestor]
-                        + $this->descendants($ancestor, self::MAX_PEOPLE_PER_SERIES),
-                    'url'    => $this->descendantsUrl($ancestor),
+                        + $this->descendants($ancestor, self::MAX_PEOPLE_PER_SERIES, $access_level),
+                    'url'    => $is_member ? $this->descendantsUrl($ancestor) : '',
                 ];
             }
         }
@@ -130,7 +134,7 @@ trait PpdsMapTrait
         foreach ($series as &$series_item) {
             $series_item['people'] = array_filter(
                 $series_item['people'],
-                static fn ($person): bool => $person instanceof Individual && $person->canShow() && $person->canShowName()
+                static fn ($person): bool => $person instanceof Individual && $person->canShow($access_level) && $person->canShowName($access_level)
             );
         }
         unset($series_item);
@@ -146,11 +150,11 @@ trait PpdsMapTrait
 
         foreach ($series as $si => $s) {
             foreach ($s['people'] as $person) {
-                if (!$person instanceof Individual || !$person->canShow()) {
+                if (!$person instanceof Individual || !$person->canShow($access_level)) {
                     continue;
                 }
 
-                foreach ($this->placeFacts($person, $tree) as $pf) {
+                foreach ($this->placeFacts($person, $tree, $access_level) as $pf) {
                     $facts_seen++;
                     $coords = $pf['coords'];
 
@@ -213,7 +217,7 @@ trait PpdsMapTrait
         // Les ancêtres Sosa sont dessinés en dernier, donc au premier plan.
         usort($places, static fn (array $a, array $b): int => (int) $a['sosa'] <=> (int) $b['sosa']);
 
-        return $this->mapHtml($block_id, $height, $places, $series, $facts_total, $debug);
+        return $this->mapHtml($block_id, $height, $places, $series, $facts_total, $debug, $access_level);
     }
 
     /**
@@ -222,28 +226,28 @@ trait PpdsMapTrait
      *
      * @return list<array<string,mixed>>
      */
-    private function placeFacts(Individual $person, Tree $tree): array
+    private function placeFacts(Individual $person, Tree $tree, int|null $access_level = null): array
     {
         $out = [];
 
-        if (!$person->canShow() || !$person->canShowName()) {
+        if (!$person->canShow($access_level) || !$person->canShowName($access_level)) {
             return $out;
         }
 
-        foreach ($person->facts(['BIRT', 'CHR', 'BAPM', 'DEAT', 'BURI']) as $fact) {
-            if ($fact->canShow()) {
-                $this->addPlaceFact($out, $fact, $person, $tree);
+        foreach ($person->facts(['BIRT', 'CHR', 'BAPM', 'DEAT', 'BURI'], false, $access_level) as $fact) {
+            if ($fact->canShow($access_level)) {
+                $this->addPlaceFact($out, $fact, $person, $tree, $access_level);
             }
         }
 
-        foreach ($person->spouseFamilies() as $family) {
-            if (!$family->canShow()) {
+        foreach ($person->spouseFamilies($access_level) as $family) {
+            if (!$family->canShow($access_level)) {
                 continue;
             }
 
-            foreach ($family->facts(['MARR']) as $fact) {
-                if ($fact->canShow()) {
-                    $this->addPlaceFact($out, $fact, $person, $tree);
+            foreach ($family->facts(['MARR'], false, $access_level) as $fact) {
+                if ($fact->canShow($access_level)) {
+                    $this->addPlaceFact($out, $fact, $person, $tree, $access_level);
                 }
             }
         }
@@ -254,7 +258,7 @@ trait PpdsMapTrait
     /**
      * @param list<array<string,mixed>> $out
      */
-    private function addPlaceFact(array &$out, Fact $fact, Individual $person, Tree $tree): void
+    private function addPlaceFact(array &$out, Fact $fact, Individual $person, Tree $tree, int|null $access_level = null): void
     {
         $gedcom_name = $fact->place()->gedcomName();
 
@@ -279,7 +283,8 @@ trait PpdsMapTrait
 
         // Lieux partagés (Vesta / GEDCOM-L) : lien « 3 _LOC @XREF@ ».
         if ($coords === null) {
-            $coords = $this->sharedPlaceCoords($this->ppdsPrivatizeFactGedcom($fact), $tree);
+            $fact_gedcom = $access_level === null ? $this->ppdsPrivatizeFactGedcom($fact) : $fact->gedcom();
+            $coords      = $this->sharedPlaceCoords($fact_gedcom, $tree, $access_level);
         }
 
         $date = $fact->date();
@@ -288,7 +293,7 @@ trait PpdsMapTrait
             'place'  => $gedcom_name,
             'event'  => strip_tags($fact->label()),
             'date'   => strip_tags($date->display()),
-            'name'   => $this->displayLinkedName($person),
+            'name'   => $this->displayLinkedName($person, $access_level),
             'coords' => $coords,
         ];
     }
@@ -296,7 +301,7 @@ trait PpdsMapTrait
     /**
      * @return array{0:float,1:float}|null
      */
-    private function sharedPlaceCoords(string $fact_gedcom, Tree $tree): array|null
+    private function sharedPlaceCoords(string $fact_gedcom, Tree $tree, int|null $access_level = null): array|null
     {
         if (preg_match('/^\d _LOC @([^@]+)@$/m', $fact_gedcom, $m) !== 1) {
             return null;
@@ -308,7 +313,7 @@ trait PpdsMapTrait
             return null;
         }
 
-        $gedcom = $this->ppdsVisibleRecordGedcom($record);
+        $gedcom = $this->ppdsVisibleRecordGedcom($record, $access_level);
 
         return $gedcom === '' ? null : $this->coordsFromGedcom($gedcom);
     }
@@ -344,11 +349,12 @@ trait PpdsMapTrait
      *
      * @return array<string,array{0:float,1:float}>
      */
-    private function sharedPlaceIndex(Tree $tree): array
+    private function sharedPlaceIndex(Tree $tree, int|null $access_level = null): array
     {
         static $cache = [];
 
-        $cache_key = $tree->id() . '|' . Auth::accessLevel($tree);
+        $access_level ??= Auth::accessLevel($tree);
+        $cache_key = $tree->id() . '|' . $access_level;
 
         if (isset($cache[$cache_key])) {
             return $cache[$cache_key];
@@ -372,7 +378,7 @@ trait PpdsMapTrait
                 continue;
             }
 
-            $gedcom = $this->ppdsVisibleRecordGedcom($record);
+            $gedcom = $this->ppdsVisibleRecordGedcom($record, $access_level);
 
             if ($gedcom === '') {
                 continue;
@@ -421,19 +427,19 @@ trait PpdsMapTrait
      * @param list<array<string,mixed>> $places
      * @param list<array<string,mixed>> $series
      */
-    private function mapHtml(int $block_id, int $height, array $places, array $series, int $facts_total, string $debug): string
+    private function mapHtml(int $block_id, int $height, array $places, array $series, int $facts_total, string $debug, int|null $access_level = null): string
     {
         $map_id = 'ppds-map-' . $block_id;
-        $legend = $this->legendHtml($series, $facts_total);
+        $legend = $this->legendHtml($series, $facts_total, $access_level);
 
         if ($places === []) {
-            $is_member = Auth::check();
+            $is_member = $access_level === null ? Auth::check() : false;
             $admin_link = $is_member
                 ? '<a href="' . e($this->frontControllerPrefix() . '%2Fadmin%2Fmap-data') . '">' . e('Renseignez les coordonnées des lieux') . '</a><br>'
                 : '';
 
             return '<div class="alert alert-info m-2">'
-                . e($is_member ? 'Aucun lieu géolocalisé pour le moment.' : 'Aucun lieu public géolocalisé pour le moment.') . ' '
+                . e($is_member || $access_level !== null ? 'Aucun lieu géolocalisé pour le moment.' : 'Aucun lieu public géolocalisé pour le moment.') . ' '
                 . $admin_link
                 . e('(Latitude & Longitude)')
                 . '</div>'
@@ -536,17 +542,20 @@ HTML;
      *
      * @param list<array<string,mixed>> $series
      */
-    private function legendHtml(array $series, int $facts_total): string
+    private function legendHtml(array $series, int $facts_total, int|null $access_level = null): string
     {
         if ($series === []) {
             return '';
         }
 
-        $guest = !Auth::check();
+        $guest         = $access_level !== null ? true : !Auth::check();
+        $complete_data = $access_level !== null;
         $items = '';
 
         foreach ($series as $s) {
-            if ($guest) {
+            if ($guest && $complete_data) {
+                $label = '<span>' . e($s['prefix'] . $s['name']) . '</span>';
+            } elseif ($guest) {
                 // Visiteur : texte non cliquable, avec info-bulle.
                 $label = '<span class="ppds-confidential" title="' . e(self::CONFIDENTIAL_MESSAGE) . '">'
                     . e($s['prefix'] . $s['name']) . '</span>';
