@@ -1,0 +1,22 @@
+<?php
+use Fisharebest\Webtrees\I18N;
+?>
+<h2><?= e($title) ?></h2>
+
+<p>Module PPDS : Poupard Personal Data Systeme, un Module tout-en-un.
+Théme intégré, page d'accueil enrichie, annuaire, pages guidées, etc...</p>
+
+<div class="card card-body mb-4">
+  <h3 class="h5">Pages guidées</h3>
+  <p>Créez autant de pages HTML que vous voulez, sans limite de nombre.
+  Chaque page peut être affichée :</p>
+  <ul>
+    <li>dans le menu déroulant <strong>PPDS</strong> du site (item de menu) ;</li>
+    <li>sans item de menu, accessible par lien direct — à placer où vous
+        voulez : pied de page, texte d'accueil, notes…</li>
+  </ul>
+  <p>Les visibilités « tous », « visiteurs », « membres connectés » ou « administrateurs » se règlent page par page.</p>
+  <a class="btn btn-primary" href="<?= e($pages_admin_url) ?>">
+    <?= I18N::translate('Administrer PPDS') ?>
+  </a>
+</div>

@@ -1,0 +1,168 @@
+<?php
+
+/**
+ * Vue « Renseignements manquants » (module ppds).
+ * Chemin d'installation : modules_v4/ppds/resources/views/missing.phtml
+ *
+ * v0.8.3 : colonne Photo supprimée (trop lente à calculer).
+ * v0.8.4 : colonne « Manques » placée en PREMIÈRE position, avant le nom ;
+ *          largeur de la colonne Manques limitée ; cellules « normales »
+ *          (retour à la ligne autorisé) pour tenir dans l'écran.
+ *
+ * Variables reçues :
+ *  $title, $tree, $module, $action, $criteria, $criteria_labels, $media_labels,
+ *  $scope, $show_all, $form_action, $rows, $counts, $total_individuals
+ *
+ * NB : e() et route() sont des fonctions globales de webtrees — ne pas
+ * mettre de « use function » en tête de vue (avertissement PHP inutile).
+ * En revanche, I18N doit être importé explicitement.
+ */
+
+use Fisharebest\Webtrees\I18N;
+
+?>
+
+<h2>
+    <?= e($title) ?>
+    <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-toggle="collapse" data-bs-target="#wt-missing-help" aria-expanded="false" title="<?= I18N::translate('Explications') ?>">?</button>
+</h2>
+
+<div id="wt-missing-help" class="collapse">
+    <div class="card card-body bg-light small mb-3">
+        <p><strong><?= I18N::translate('Comment fonctionne cette page ?') ?></strong></p>
+        <ul class="mb-1">
+            <li><?= I18N::translate('Seuls les individus ayant au moins un renseignement manquant sont listés — sauf si la case « individus complets » est cochée.') ?></li>
+            <li><?= I18N::translate('Le décès et la sépulture ne sont signalés que pour les personnes présumées décédées : décès enregistré, ou naissance de plus de 110 ans sans décès.') ?></li>
+            <li><?= I18N::translate('Le mariage n’est signalé que si l’individu a une famille sans date de mariage.') ?></li>
+            <li><?= I18N::translate('La portée « Ancêtres Sosa » suit la lignée ascendante depuis la racine de l’arbre.') ?></li>
+            <li><?= I18N::translate('Les manques sont affichés en rouge dans les cellules et listés dans la première colonne.') ?></li>
+            <li><?= I18N::translate('Le critère « média d’acte » signale les événements existants qui ne sont pas documentés par un média joint (photo de l’acte). L’icône 📷 indique qu’un média est lié à l’événement.') ?></li>
+        </ul>
+    </div>
+</div>
+
+<!-- action="" : le navigateur soumet vers l'URL courante TELLE QUELLE
+     (query « route=... » conservée par un POST, quelle que soit la config
+     du serveur ou de l'URL de base webtrees). -->
+<form method="post" action="" class="wt-missing-filters d-print-none">
+    <?= csrf_field() /* jeton CSRF exigé par webtrees pour tout POST */ ?>
+    <fieldset>
+        <legend><?= I18N::translate('Critères de contrôle') ?></legend>
+        <div class="row">
+            <div class="col-auto mb-2">
+                <label class="form-label mb-0"><?= I18N::translate('Portée') ?></label>
+                <select name="scope" class="form-select form-select-sm">
+                    <option value="all" <?= $scope === 'all' ? 'selected' : '' ?>><?= I18N::translate('Tous les individus') ?></option>
+                    <option value="sosa" <?= $scope === 'sosa' ? 'selected' : '' ?>><?= I18N::translate('Ancêtres Sosa (depuis la racine de l’arbre)') ?></option>
+                    <option value="other" <?= $scope === 'other' ? 'selected' : '' ?>><?= I18N::translate('Hors ancêtres Sosa') ?></option>
+                </select>
+            </div>
+            <div class="col-auto mb-2 d-flex align-items-end">
+                <label class="form-check">
+                    <input type="checkbox" name="show_all" value="1" <?= $show_all ? 'checked' : '' ?>>
+                    <?= I18N::translate('Afficher aussi les individus complets') ?>
+                </label>
+            </div>
+        </div>
+        <div class="mb-2">
+            <?php foreach ($criteria_labels as $key => $label) : ?>
+                <label class="form-check form-check-inline">
+                    <input type="checkbox" name="criteria[]" value="<?= e($key) ?>" <?= $criteria[$key] ? 'checked' : '' ?>>
+                    <?= e($label) ?>
+                </label>
+            <?php endforeach ?>
+        </div>
+        <input type="hidden" name="go" value="1">
+        <button type="submit" class="btn btn-secondary">
+            <?= I18N::translate('Afficher') ?>
+        </button>
+        <button type="button" class="btn btn-secondary" onclick="window.print()">
+            <?= I18N::translate('Imprimer') ?>
+        </button>
+    </fieldset>
+</form>
+
+<p>
+    <?= I18N::translate('Individus analysés') ?> : <?= e($total_individuals) ?>
+    — <strong><?= I18N::translate('Résultats') ?> : <?= count($rows) ?></strong>
+</p>
+
+<p>
+    <?php foreach ($criteria_labels as $key => $label) : ?>
+        <?php if ($criteria[$key]) : ?>
+            <span class="badge text-bg-warning"><?= e($label) ?> : <?= e($counts[$key]) ?></span>
+        <?php endif ?>
+    <?php endforeach ?>
+</p>
+
+<div class="table-responsive">
+<table class="table table-bordered table-sm wt-missing-table" style="width: 100%;">
+    <thead class="thead-default">
+        <tr>
+            <th><?= I18N::translate('Manques') ?></th>
+            <th><?= I18N::translate('Nom') ?></th>
+            <th><?= I18N::translate('Naissance') ?></th>
+            <th><?= I18N::translate('Lieu de naissance') ?></th>
+            <th><?= I18N::translate('Décès') ?></th>
+            <th><?= I18N::translate('Lieu de décès') ?></th>
+            <th><?= I18N::translate('Mariage') ?></th>
+            <th><?= I18N::translate('Sépulture') ?></th>
+        </tr>
+    </thead>
+    <tbody>
+        <?php foreach ($rows as $row) : ?>
+            <tr>
+                <td class="wt-missing-col">
+                    <?php foreach ($row['missing'] as $key) : ?>
+                        <span class="badge text-bg-danger"><?= e($criteria_labels[$key] ?? $media_labels[$key] ?? $key) ?></span>
+                    <?php endforeach ?>
+                </td>
+                <td>
+                    <a href="<?= e($row['url']) ?>"><?= $row['full_name'] /* HTML généré par webtrees (spans NAME/SURN) */ ?></a>
+                    <div class="small text-muted"><?= e($row['xref']) ?></div>
+                </td>
+                <td class="<?= in_array('birt_date', $row['missing'], true) || in_array('birt_media', $row['missing'], true) ? 'wt-missing text-danger fw-bold' : '' ?>">
+                    <?= $row['fact_media']['birt'] ? '📷 ' : '' ?><?= $row['birth_date'] !== '' ? e($row['birth_date']) : '—' ?>
+                </td>
+                <td class="<?= in_array('birt_place', $row['missing'], true) ? 'wt-missing text-danger fw-bold' : '' ?>">
+                    <?= $row['birth_place'] !== '' ? e($row['birth_place']) : '—' ?>
+                </td>
+                <td class="<?= in_array('deat_date', $row['missing'], true) || in_array('deat_media', $row['missing'], true) ? 'wt-missing text-danger fw-bold' : '' ?>">
+                    <?= $row['fact_media']['deat'] ? '📷 ' : '' ?><?= $row['death_date'] !== '' ? e($row['death_date']) : '—' ?>
+                </td>
+                <td class="<?= in_array('deat_place', $row['missing'], true) ? 'wt-missing text-danger fw-bold' : '' ?>">
+                    <?= $row['death_place'] !== '' ? e($row['death_place']) : '—' ?>
+                </td>
+                <td class="<?= in_array('marr', $row['missing'], true) || in_array('marr_media', $row['missing'], true) ? 'wt-missing text-danger fw-bold' : '' ?>">
+                    <?= $row['fact_media']['marr'] ? '📷 ' : '' ?><?= $row['marriage'] !== '' ? e($row['marriage']) : '—' ?>
+                </td>
+                <td class="<?= in_array('buri', $row['missing'], true) || in_array('buri_media', $row['missing'], true) ? 'wt-missing text-danger fw-bold' : '' ?>">
+                    <?= $row['fact_media']['buri'] ? '📷 ' : '' ?><?= $row['burial'] !== '' ? e($row['burial']) : '—' ?>
+                </td>
+            </tr>
+        <?php endforeach ?>
+    </tbody>
+</table>
+</div>
+
+<style>
+    /* Cellules « normales » : retour à la ligne autorisé pour que le
+       tableau tienne dans l'écran (les dates et lieux passent à la ligne). */
+    .wt-missing-table td {
+        white-space: normal;
+        min-width: 90px;
+    }
+    /* Colonne « Manques » : compacte, en première position. */
+    .wt-missing-col {
+        max-width: 170px;
+    }
+    .wt-missing-col .badge {
+        display: block;
+        margin-bottom: 2px;
+    }
+    @media print {
+        .wt-missing-table {
+            font-size: 10pt;
+        }
+    }
+</style>
