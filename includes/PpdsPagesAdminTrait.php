@@ -186,6 +186,7 @@ trait PpdsPagesAdminTrait
             'tree' => $tree,
             'module_admin_url' => route('module', ['module' => $this->name(), 'action' => 'Admin']),
             'post_url' => $this->ppdsUrl(self::PPDS_ROUTE_APPEARANCE_URL, ['tree' => $tree->name()]),
+            'public_url' => $this->frontControllerPrefix() . '%2Ftree%2F' . rawurlencode($tree->name()),
             'palettes' => $palettes,
             'palette' => $this->publicPalette(),
             'colors' => $this->publicColors(),

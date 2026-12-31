@@ -12,6 +12,7 @@ $color_fields = [
     'button' => 'Boutons',
     'border' => 'Bords et tableaux',
 ];
+$saved = $preview[$palette] ?? $preview['sepia'];
 ?>
 <?= view('components/breadcrumbs', ['links' => [
     route(ControlPanel::class) => I18N::translate('Control panel'),
@@ -33,41 +34,73 @@ $color_fields = [
           <option value="<?= e($value) ?>" <?= $palette === $value ? 'selected' : '' ?>><?= e($label) ?></option>
         <?php endforeach; ?>
       </select>
+      <button type="button" class="btn btn-outline-secondary btn-sm mt-2" id="ppds-duplicate-palette">Dupliquer en palette personnalisée</button>
+      <small class="text-muted d-block mt-1">La duplication copie les couleurs dans les champs Personnalisé. Enregistre pour appliquer la variante.</small>
     </div>
 
     <div id="ppds-custom-colors" class="row">
       <?php foreach ($color_fields as $key => $label) : ?>
         <div class="col-sm-6 col-lg-4 mb-3">
           <label for="ppds-color-<?= e($key) ?>" class="form-label"><?= e($label) ?></label>
-          <input type="color" class="form-control form-control-color" id="ppds-color-<?= e($key) ?>" name="color_<?= e($key) ?>" value="<?= e($colors[$key]) ?>">
+          <div class="input-group">
+            <input type="color" class="form-control form-control-color" id="ppds-color-<?= e($key) ?>" name="color_<?= e($key) ?>" value="<?= e($colors[$key]) ?>">
+            <input type="text" class="form-control ppds-color-hex" id="ppds-color-hex-<?= e($key) ?>" value="<?= e($colors[$key]) ?>" maxlength="7" pattern="#[0-9A-Fa-f]{6}" title="Code hexadécimal à six chiffres, par exemple #1d4ed8" aria-label="Code hexadécimal pour <?= e($label) ?>" autocomplete="off" required <?= $palette === 'custom' ? '' : 'disabled' ?>>
+          </div>
         </div>
       <?php endforeach; ?>
     </div>
   </fieldset>
 
   <div class="card card-body mb-4">
-    <h3 class="h6">Aperçu du thème public</h3>
-    <div id="ppds-preview" class="border rounded overflow-hidden">
-      <div class="ppds-preview-header p-3">
-        <strong class="ppds-preview-site-title">Mon arbre généalogique</strong>
-        <div class="ppds-preview-menu mt-2">
-          <span class="me-3">Ancêtres</span>
-          <span class="me-3">Descendants</span>
-          <span>Annuaire</span>
+    <h3 class="h6">Comparaison des thèmes</h3>
+    <div class="row">
+      <div class="col-lg-6 mb-4">
+        <h4 class="h6">Palette enregistrée</h4>
+        <div class="border rounded overflow-hidden" style="background-color:<?= e($saved['background']) ?>;color:<?= e($saved['text']) ?>;border-color:<?= e($saved['border']) ?>">
+          <div class="ppds-preview-header p-3" style="background-color:<?= e($saved['header'] ?? $saved['card']) ?>;color:<?= e($saved['headerText'] ?? $saved['text']) ?>">
+            <strong>Mon arbre généalogique</strong>
+            <div class="mt-2">
+              <span class="me-3">Ancêtres</span>
+              <span class="me-3">Descendants</span>
+              <span>Annuaire</span>
+            </div>
+          </div>
+          <div class="p-3">
+            <h4 class="ppds-preview-title" style="color:<?= e($saved['primary']) ?>">Titre d’exemple</h4>
+            <div class="ppds-preview-card p-3 border rounded" style="background-color:<?= e($saved['card']) ?>;border-color:<?= e($saved['border']) ?>">
+              <p><?= e($saved['description'] ?? 'Description du thème') ?>, et voici ce que donne un <span class="ppds-preview-link" style="color:<?= e($saved['link']) ?>">lien</span>.</p>
+              <button type="button" class="btn btn-sm ppds-preview-button" style="background-color:<?= e($saved['button']) ?>;border-color:<?= e($saved['button']) ?>;color:<?= e($saved['buttonText']) ?>">Bouton</button>
+            </div>
+          </div>
         </div>
       </div>
-      <div class="p-3">
-        <h4 class="ppds-preview-title">Titre d’exemple</h4>
-        <div class="ppds-preview-card p-3 border rounded">
-          <p><span class="ppds-preview-description"><?= e($preview[$palette]['description'] ?? 'Description du thème') ?></span>, et voici ce que donne un <span class="ppds-preview-link">lien</span>.</p>
-          <button type="button" class="btn btn-sm ppds-preview-button">Bouton</button>
+
+      <div class="col-lg-6 mb-4">
+        <h4 class="h6">Modifications en cours</h4>
+        <div id="ppds-preview" class="border rounded overflow-hidden">
+          <div class="ppds-preview-header p-3">
+            <strong class="ppds-preview-site-title">Mon arbre généalogique</strong>
+            <div class="ppds-preview-menu mt-2">
+              <span class="me-3">Ancêtres</span>
+              <span class="me-3">Descendants</span>
+              <span>Annuaire</span>
+            </div>
+          </div>
+          <div class="p-3">
+            <h4 class="ppds-preview-title">Titre d’exemple</h4>
+            <div class="ppds-preview-card p-3 border rounded">
+              <p><span class="ppds-preview-description"><?= e($preview[$palette]['description'] ?? 'Description du thème') ?></span>, et voici ce que donne un <span class="ppds-preview-link">lien</span>.</p>
+              <button type="button" class="btn btn-sm ppds-preview-button">Bouton</button>
+            </div>
+          </div>
         </div>
+        <div id="ppds-preview-warning" class="alert alert-warning mt-3 mb-0" role="status" aria-live="polite" hidden></div>
       </div>
     </div>
-    <div id="ppds-preview-warning" class="alert alert-warning mt-3 mb-0" role="status" aria-live="polite" hidden></div>
   </div>
 
   <button type="submit" class="btn btn-primary">Enregistrer</button>
+  <a class="btn btn-outline-primary" href="<?= e($public_url) ?>" target="_blank" rel="noopener">Voir le site public</a>
   <button type="submit" class="btn btn-outline-danger" name="reset" value="1" formnovalidate>Réinitialiser en Sepia</button>
   <a class="btn btn-outline-secondary" href="<?= e($module_admin_url) ?>">← PPDS — Préférences</a>
 </form>
@@ -78,6 +111,7 @@ $color_fields = [
   var custom = document.getElementById('ppds-custom-colors');
   var preview = document.getElementById('ppds-preview');
   var warning = document.getElementById('ppds-preview-warning');
+  var duplicate = document.getElementById('ppds-duplicate-palette');
 
   if (!palette || !custom || !preview) { return; }
 
@@ -147,9 +181,19 @@ $color_fields = [
     return colors;
   }
 
+  function updateCustomVisibility() {
+    var isCustom = palette.value === 'custom';
+    custom.style.display = isCustom ? '' : 'none';
+
+    keys.forEach(function (key) {
+      var hex = document.getElementById('ppds-color-hex-' + key);
+      if (hex) { hex.disabled = !isCustom; }
+    });
+  }
+
   function update() {
     var colors = selectedColors();
-    custom.style.display = palette.value === 'custom' ? '' : 'none';
+    updateCustomVisibility();
     preview.style.backgroundColor = colors.background;
     preview.style.color = colors.text;
     preview.style.borderColor = colors.border;
@@ -173,10 +217,54 @@ $color_fields = [
   }
 
   palette.addEventListener('change', update);
+
   keys.forEach(function (key) {
-    var input = document.getElementById('ppds-color-' + key);
-    if (input) { input.addEventListener('input', update); }
+    var picker = document.getElementById('ppds-color-' + key);
+    var hex = document.getElementById('ppds-color-hex-' + key);
+
+    if (picker) {
+      picker.addEventListener('input', function () {
+        if (hex) {
+          hex.value = picker.value;
+          hex.classList.remove('is-invalid');
+        }
+        update();
+      });
+    }
+
+    if (hex) {
+      hex.addEventListener('input', function () {
+        var valid = /^#[0-9A-Fa-f]{6}$/.test(hex.value);
+        hex.classList.toggle('is-invalid', !valid);
+
+        if (valid && picker) {
+          picker.value = hex.value;
+          update();
+        }
+      });
+    }
   });
+
+  if (duplicate) {
+    duplicate.addEventListener('click', function () {
+      var source = palette.value === 'custom' ? selectedColors() : (previews[palette.value] || previews.sepia);
+
+      keys.forEach(function (key) {
+        var picker = document.getElementById('ppds-color-' + key);
+        var hex = document.getElementById('ppds-color-hex-' + key);
+
+        if (picker) { picker.value = source[key]; }
+        if (hex) {
+          hex.value = source[key];
+          hex.classList.remove('is-invalid');
+        }
+      });
+
+      palette.value = 'custom';
+      update();
+    });
+  }
+
   update();
 })();
 </script>
