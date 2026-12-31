@@ -15,13 +15,13 @@ use Psr\Http\Message\ServerRequestInterface;
 
 trait PpdsAnnuaireContactTrait
 {
-    private function canEditContact(Tree $tree, string $xref): bool
+    private function canEditContact(Tree $tree, string $xref, ?Individual $person = null): bool
     {
         if (!Auth::check()) {
             return false;
         }
 
-        $person = Registry::individualFactory()->make($xref, $tree);
+        $person ??= Registry::individualFactory()->make($xref, $tree);
 
         return $person instanceof Individual && $person->canEdit();
     }
@@ -222,15 +222,17 @@ trait PpdsAnnuaireContactTrait
     {
         $current_year = (int) date('Y');
 
-        $xrefs_of = DB::table('individuals')->where('i_file', '=', $tree->id())->pluck('i_id');
+        $individuals = DB::table('individuals')->where('i_file', '=', $tree->id())->get(['i_id', 'i_gedcom']);
+        $individual_url = $this->frontControllerPrefix() . '%2Ftree%2F' . rawurlencode($tree->name()) . '%2Findividual%2F';
+        $can_edit_contacts = Auth::isManager($tree) || Auth::isEditor($tree);
 
         // Vivants avec/sans coordonnées (les très jeunes enfants sont écartés).
         $with    = [];
         $without = [];
 
-        foreach ($xrefs_of as $xref) {
-            $xref = (string) $xref;
-            $person = Registry::individualFactory()->make($xref, $tree);
+        foreach ($individuals as $individual_row) {
+            $xref = (string) $individual_row->i_id;
+            $person = Registry::individualFactory()->make($xref, $tree, $individual_row->i_gedcom);
 
             if (!$person instanceof Individual || !$person->canShow() || !$person->canShowName()) {
                 continue;
@@ -258,7 +260,7 @@ trait PpdsAnnuaireContactTrait
             $cell = [
                 'xref'  => $xref,
                 'name'  => $nm['full'] !== '' ? $nm['full'] : e($xref),
-                'url'   => $this->frontControllerPrefix() . '%2Ftree%2F' . rawurlencode($tree->name()) . '%2Findividual%2F' . rawurlencode($xref),
+                'url'   => $individual_url . rawurlencode($xref),
                 'age'   => $status['age'],
                 'phone' => e($contact['phone']),
                 'email' => $contact['email'] !== ''
@@ -275,7 +277,7 @@ trait PpdsAnnuaireContactTrait
                     'telephone' => $contact['phone'],
                     'courriel'  => $contact['email'],
                 ],
-                'editable' => $this->canEditContact($tree, $xref),
+                'editable' => $can_edit_contacts && $this->canEditContact($tree, $xref, $person),
             ];
 
             if ($contact['phone'] === '' && $contact['email'] === '' && $contact['addr'] === '') {

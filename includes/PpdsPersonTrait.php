@@ -220,20 +220,23 @@ trait PpdsPersonTrait
             $table = 'families';
             $file_column = 'f_file';
             $id_column = 'f_id';
+            $gedcom_column = 'f_gedcom';
         } elseif ($type === 'individual') {
             $table = 'individuals';
             $file_column = 'i_file';
             $id_column = 'i_id';
+            $gedcom_column = 'i_gedcom';
         } else {
             throw new \InvalidArgumentException('Invalid record type');
         }
 
         $records = [];
 
-        foreach (DB::table($table)->where($file_column, '=', $tree->id())->pluck($id_column) as $xref) {
+        foreach (DB::table($table)->where($file_column, '=', $tree->id())->get([$id_column, $gedcom_column]) as $row) {
+            $xref = (string) $row->{$id_column};
             $record = $type === 'family'
-                ? Registry::familyFactory()->make((string) $xref, $tree)
-                : Registry::individualFactory()->make((string) $xref, $tree);
+                ? Registry::familyFactory()->make($xref, $tree, $row->{$gedcom_column})
+                : Registry::individualFactory()->make($xref, $tree, $row->{$gedcom_column});
 
             if ($record !== null && $record->canShow($access_level) && $record->canShowName($access_level)) {
                 $records[(string) $record->xref()] = $record;
