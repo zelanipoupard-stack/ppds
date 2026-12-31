@@ -29,6 +29,22 @@ trait PpdsMapTrait
         // (v1.1.13 : resolveRoot() n'est plus appelé deux fois.)
         $root = $this->resolveRoot($tree)['person'];
 
+        if ($root === null && !Auth::check()) {
+            $individuals = DB::table('individuals')
+                ->where('i_file', '=', $tree->id())
+                ->orderBy('i_id')
+                ->get(['i_id', 'i_gedcom']);
+
+            foreach ($individuals as $row) {
+                $candidate = Registry::individualFactory()->make((string) $row->i_id, $tree, $row->i_gedcom);
+
+                if ($candidate instanceof Individual && $candidate->canShow() && $candidate->canShowName()) {
+                    $root = $candidate;
+                    break;
+                }
+            }
+        }
+
         $racine_carte = $root;
 
         $xref_visiteur = $this->visitorXref($tree);
@@ -42,12 +58,9 @@ trait PpdsMapTrait
         }
 
         if ($root === null) {
-            // Non connecté : la racine (souvent une personne vivante) est
-            // masquée par la confidentialité webtrees — message discret,
-            // sans lien d'administration.
             if (!Auth::check()) {
                 return '<div class="alert alert-info m-2">'
-                    . 'La carte de dispersion est visible une fois connecté à votre espace membre.'
+                    . 'La carte de dispersion ne contient aucune donnée publique pour le moment.'
                     . '</div>';
             }
 
@@ -402,11 +415,14 @@ trait PpdsMapTrait
         $legend = $this->legendHtml($series, $facts_total);
 
         if ($places === []) {
-            $map_data_url = $this->frontControllerPrefix() . '%2Fadmin%2Fmap-data';
+            $is_member = Auth::check();
+            $admin_link = $is_member
+                ? '<a href="' . e($this->frontControllerPrefix() . '%2Fadmin%2Fmap-data') . '">' . e('Renseignez les coordonnées des lieux') . '</a><br>'
+                : '';
 
             return '<div class="alert alert-info m-2">'
-                . e('Aucun lieu géolocalisé pour le moment.') . ' '
-                . '<a href="' . e($map_data_url) . '">' . e('Renseignez les coordonnées des lieux') . '</a><br>'
+                . e($is_member ? 'Aucun lieu géolocalisé pour le moment.' : 'Aucun lieu public géolocalisé pour le moment.') . ' '
+                . $admin_link
                 . e('(Latitude & Longitude)')
                 . '</div>'
                 . '<div class="small text-muted ms-2">' . e($debug) . '</div>'
