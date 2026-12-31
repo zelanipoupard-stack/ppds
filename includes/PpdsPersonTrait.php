@@ -205,11 +205,11 @@ trait PpdsPersonTrait
         return $record->privatizeGedcom(Auth::accessLevel($record->tree()));
     }
 
-    private function ppdsVisibleRecords(Tree $tree, string $type): array
+    private function ppdsVisibleRecords(Tree $tree, string $type, int|null $access_level = null): array
     {
         static $cache = [];
 
-        $access_level = Auth::accessLevel($tree);
+        $access_level ??= Auth::accessLevel($tree);
         $key = $type . '|' . $tree->id() . '|' . $access_level;
 
         if (isset($cache[$key])) {

@@ -346,12 +346,24 @@ trait PpdsMissingTrait
 
     /**
      * « Aujourd'hui, c'est X génération(s) sur notre arbre qui compte
-     * N personne(s) réparties en M famille(s). » — générations calculées
-     * sur tout l'arbre visible ; les nombres ouvrent les listes natives
-     * complètes ; pluriels gérés.
+     * N personne(s) réparties en M famille(s). » — les visiteurs voient
+     * uniquement le nombre global de générations ; les membres conservent
+     * les compteurs et les liens ; pluriels gérés.
      */
     private function statsLine(Tree $tree): string
     {
+        if (!Auth::check()) {
+            $generations = $this->treeGenerations($tree, true);
+
+            if ($generations < 1) {
+                return '';
+            }
+
+            return 'Aujourd’hui, c’est '
+                . I18N::plural('%s génération', '%s générations', $generations)
+                . ' sur notre arbre.';
+        }
+
         $individuals = count($this->ppdsVisibleRecords($tree, 'individual'));
         $families    = count($this->ppdsVisibleRecords($tree, 'family'));
 
@@ -374,15 +386,16 @@ trait PpdsMissingTrait
             . '<strong>' . I18N::plural('%s famille', '%s familles', $families) . '</strong></a>.';
     }
 
-    private function treeGenerations(Tree $tree): int
+    private function treeGenerations(Tree $tree, bool $all_records = false): int
     {
-        $individuals = $this->ppdsVisibleRecords($tree, 'individual');
-        $children    = array_fill_keys(array_keys($individuals), []);
+        $access_level = $all_records ? Auth::PRIV_HIDE : null;
+        $individuals  = $this->ppdsVisibleRecords($tree, 'individual', $access_level);
+        $children     = array_fill_keys(array_keys($individuals), []);
 
-        foreach ($this->ppdsVisibleRecords($tree, 'family') as $family) {
-            $family_children = $family->children();
+        foreach ($this->ppdsVisibleRecords($tree, 'family', $access_level) as $family) {
+            $family_children = $family->children($access_level);
 
-            foreach ($family->spouses() as $parent) {
+            foreach ($family->spouses($access_level) as $parent) {
                 $parent_xref = $parent->xref();
 
                 if (!isset($individuals[$parent_xref])) {
