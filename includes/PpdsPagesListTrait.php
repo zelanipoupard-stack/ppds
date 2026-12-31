@@ -114,45 +114,55 @@ trait PpdsPagesListTrait
         $html = str_replace('[[lien-fiche]]', $this->ficheUrl($tree) !== '' ? $this->ficheUrl($tree) : '#', $html);
         $html = str_replace('[[banniere]]', $this->bannerUrl(), $html);
 
-// Jetons statistiques PPDS : comptage limité aux enregistrements visibles.
+// Jetons statistiques PPDS : compteurs filtrés, générations globales pour les visiteurs.
         if (str_contains($html, '[[individus-arbre]]') || str_contains($html, '[[familles-arbre]]')) {
             $html = str_replace('[[individus-arbre]]', (string) count($this->ppdsVisibleRecords($tree, 'individual')), $html);
             $html = str_replace('[[familles-arbre]]', (string) count($this->ppdsVisibleRecords($tree, 'family')), $html);
         }
 
+        $is_member       = Auth::check();
+        $stat_url_tokens = ['[[url-individus]]', '[[url-familles]]', '[[url-generations]]'];
+
+        if (!$is_member) {
+            $html = (string) preg_replace_callback(
+                '/<a\b([^>]*)>(.*?)<\/a>/is',
+                static function (array $matches) use ($stat_url_tokens): string {
+                    foreach ($stat_url_tokens as $token) {
+                        if (str_contains($matches[1], $token)) {
+                            return $matches[2];
+                        }
+                    }
+
+                    return $matches[0];
+                },
+                $html
+            );
+            $html = str_replace($stat_url_tokens, '#', $html);
+        }
+
         $generations = 0;
 
+        if (str_contains($html, '[[generations-racine]]') || str_contains($html, '[[url-generations]]')) {
+            $generations = $this->treeGenerations($tree, !$is_member);
+        }
+
         if (str_contains($html, '[[generations-racine]]')) {
-            $root = $this->resolveRoot($tree)['person'];
-
-            if ($root !== null) {
-                // 1) Générations d'ancêtres (la racine = génération 1)
-                $sosa = $this->sosaAncestors($root, 31)['people'];
-                $gen_anc = $sosa !== [] ? strlen(decbin((int) max(array_keys($sosa)))) : 1;
-
-                // 2) Générations de descendants (la racine = génération 1)
-                $gen_desc = $this->branchStats($root)['generations'];
-
-                // Total sans compter la génération de la racine en double
-                $generations = $gen_anc + $gen_desc - 1;
-            }
-
             $html = str_replace('[[generations-racine]]', (string) $generations, $html);
         }
 
         // Liens dynamiques vers les listes d'individus et de familles (sans URL en dur)
-        if (str_contains($html, '[[url-individus]]')) {
+        if ($is_member && str_contains($html, '[[url-individus]]')) {
             $url_individus = route(IndividualListModule::class, ['tree' => $tree->name()]);
             $html = str_replace('[[url-individus]]', e($url_individus), $html);
         }
 
-        if (str_contains($html, '[[url-familles]]')) {
+        if ($is_member && str_contains($html, '[[url-familles]]')) {
             $url_familles = route(FamilyListModule::class, ['tree' => $tree->name()]);
             $html = str_replace('[[url-familles]]', e($url_familles), $html);
         }
 
         // Lien dynamique vers l'éventail des ancêtres (sans URL en dur)
-        if (str_contains($html, '[[url-generations]]')) {
+        if ($is_member && str_contains($html, '[[url-generations]]')) {
             $root = $this->resolveRoot($tree)['person'];
 
             $xref_visiteur = $this->visitorXref($tree);
