@@ -21,7 +21,11 @@ trait PpdsStatisticsTrait
     private function ppdsStatisticsVisibility(string $key): string
     {
         $default = self::STATISTICS_VISIBILITY_DEFAULTS[$key] ?? 'hidden';
-        $value = (string) $this->getPreference(self::PREF_STATS_VISIBILITY_PREFIX . $key, $default);
+        $value = (string) $this->getPreference(self::PREF_STATS_VISIBILITY_PREFIX . $key, '');
+
+        if ($value === '') {
+            $value = (string) $this->getPreference(self::PREF_STATS_VISIBILITY_LEGACY_PREFIX . $key, $default);
+        }
 
         return in_array($value, ['hidden', 'members', 'public'], true) ? $value : $default;
     }
