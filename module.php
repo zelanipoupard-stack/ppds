@@ -1153,6 +1153,10 @@ FWSEPIA;
     private const string PREF_CONTACT_EMAIL = 'ppds_contact_email';
     private const string PREF_PUBLIC_PALETTE = 'ppds_public_palette';
     private const string PREF_PUBLIC_COLORS = 'ppds_public_colors';
+    private const string PREF_VISUAL_HIDE_ENABLED = 'ppds_visual_hide_enabled';
+    private const string PREF_VISUAL_HIDE_RELATION_FACTS = 'ppds_visual_hide_relation_facts';
+    private const string PREF_VISUAL_HIDE_SHOW_RELATIVES = 'ppds_visual_hide_show_relatives';
+    private const string PREF_VISUAL_HIDE_HEADER_SEARCH = 'ppds_visual_hide_header_search';
 
     /** Bandeau téléversé : extension enregistrée (vide = aucun bandeau). */
     private const string PREF_BANNER_EXT    = 'ppds_banner_ext';
@@ -1702,7 +1706,7 @@ body.wt-theme-_ppds_ .wt-site-logo {
 CSS;
         }
 
-        return $favicon_head . $css_link . $other_theme_css . <<<'CSS'
+        return $favicon_head . $css_link . $other_theme_css . $this->visualHidingCss() . <<<'CSS'
 <style>
 .wt-footers {
     text-align: center;

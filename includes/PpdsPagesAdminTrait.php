@@ -320,7 +320,23 @@ trait PpdsPagesAdminTrait
             'banner_url'    => $this->bannerUrl(),
             'favicon_url'   => $this->faviconUrl(),
             'mp3_url'       => $this->mp3Url(),
+            'visual_hide_enabled' => (string) $this->getPreference(self::PREF_VISUAL_HIDE_ENABLED, ''),
+            'visual_hide_relation_facts' => (string) $this->getPreference(self::PREF_VISUAL_HIDE_RELATION_FACTS, ''),
+            'visual_hide_show_relatives' => (string) $this->getPreference(self::PREF_VISUAL_HIDE_SHOW_RELATIVES, ''),
+            'visual_hide_header_search' => (string) $this->getPreference(self::PREF_VISUAL_HIDE_HEADER_SEARCH, ''),
         ]);
+    }
+
+    private function saveVisualHidingSettings(array $body): void
+    {
+        if (($body['privacy_settings'] ?? '') !== '1') {
+            return;
+        }
+
+        $this->setPreference(self::PREF_VISUAL_HIDE_ENABLED, !empty($body['hide_relatives_enabled']) ? '1' : '');
+        $this->setPreference(self::PREF_VISUAL_HIDE_RELATION_FACTS, !empty($body['hide_relation_facts']) ? '1' : '');
+        $this->setPreference(self::PREF_VISUAL_HIDE_SHOW_RELATIVES, !empty($body['hide_show_relatives']) ? '1' : '');
+        $this->setPreference(self::PREF_VISUAL_HIDE_HEADER_SEARCH, !empty($body['hide_header_search']) ? '1' : '');
     }
 
     /**
@@ -350,6 +366,8 @@ trait PpdsPagesAdminTrait
         if (array_key_exists('contact_email', $body)) {
             $this->setPreference(self::PREF_CONTACT_EMAIL, trim((string) $body['contact_email']));
         }
+
+        $this->saveVisualHidingSettings($body);
 
         // Réglage « Fiche de renseignement : n° de page guidée » RETIRÉ de
         // l'interface (15 déc. 2026). La préférence PREF_FICHE_PAGE reste

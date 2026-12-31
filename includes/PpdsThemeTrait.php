@@ -463,6 +463,40 @@ trait PpdsThemeTrait
         return (0.299 * $r + 0.587 * $g + 0.114 * $b) < 128;
     }
 
+    private function visualHidingCss(): string
+    {
+        if (Auth::check()) {
+            return '';
+        }
+
+        try {
+            $enabled = (string) $this->getPreference(self::PREF_VISUAL_HIDE_ENABLED, '') === '1';
+            $relation_facts = (string) $this->getPreference(self::PREF_VISUAL_HIDE_RELATION_FACTS, '') === '1';
+            $show_relatives = (string) $this->getPreference(self::PREF_VISUAL_HIDE_SHOW_RELATIVES, '') === '1';
+            $header_search = (string) $this->getPreference(self::PREF_VISUAL_HIDE_HEADER_SEARCH, '') === '1';
+        } catch (\Throwable) {
+            return '';
+        }
+
+        if (!$enabled) {
+            return '';
+        }
+
+        $css = '';
+
+        if ($relation_facts) {
+            $css .= '.wt-relation-fact{display:none!important;}';
+        }
+        if ($show_relatives) {
+            $css .= '#show-relatives-facts{display:none!important;}label:has(#show-relatives-facts){display:none!important;}';
+        }
+        if ($header_search) {
+            $css .= '.wt-header-search{display:none!important;}';
+        }
+
+        return $css === '' ? '' : '<style>' . $css . '</style>';
+    }
+
     /* ---------------------------------------------------------------------
      * RENSEIGNEMENTS MANQUANTS (ex-module custom-missingdata, absorbé v0.8.0)
      * ------------------------------------------------------------------ */
