@@ -324,6 +324,7 @@ trait PpdsPagesAdminTrait
             'visual_hide_relation_facts' => (string) $this->getPreference(self::PREF_VISUAL_HIDE_RELATION_FACTS, ''),
             'visual_hide_show_relatives' => (string) $this->getPreference(self::PREF_VISUAL_HIDE_SHOW_RELATIVES, ''),
             'visual_hide_header_search' => (string) $this->getPreference(self::PREF_VISUAL_HIDE_HEADER_SEARCH, ''),
+            'family_parents_last' => (string) $this->getPreference(self::PREF_FAMILY_PARENTS_LAST, ''),
         ]);
     }
 
@@ -337,6 +338,15 @@ trait PpdsPagesAdminTrait
         $this->setPreference(self::PREF_VISUAL_HIDE_RELATION_FACTS, !empty($body['hide_relation_facts']) ? '1' : '');
         $this->setPreference(self::PREF_VISUAL_HIDE_SHOW_RELATIVES, !empty($body['hide_show_relatives']) ? '1' : '');
         $this->setPreference(self::PREF_VISUAL_HIDE_HEADER_SEARCH, !empty($body['hide_header_search']) ? '1' : '');
+    }
+
+    private function saveFamilyNavigatorSettings(array $body): void
+    {
+        if (($body['family_nav_settings'] ?? '') !== '1') {
+            return;
+        }
+
+        $this->setPreference(self::PREF_FAMILY_PARENTS_LAST, !empty($body['family_parents_last']) ? '1' : '');
     }
 
     /**
@@ -368,6 +378,7 @@ trait PpdsPagesAdminTrait
         }
 
         $this->saveVisualHidingSettings($body);
+        $this->saveFamilyNavigatorSettings($body);
 
         // Réglage « Fiche de renseignement : n° de page guidée » RETIRÉ de
         // l'interface (15 déc. 2026). La préférence PREF_FICHE_PAGE reste

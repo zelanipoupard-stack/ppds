@@ -1,6 +1,6 @@
 # PPDS - Poupard Personal Data System
 
-Module tout-en-un pour **webtrees 2.2.6** (PHP 8.3 ou supérieur).
+Module tout-en-un pour **webtrees 2.2.9** (PHP 8.3 ou supérieur).
 
 > **Attention :** l’édition des coordonnées depuis l’annuaire modifie les faits GEDCOM d’une personne via les mécanismes de changements en attente de webtrees. Faites une sauvegarde de votre arbre avant de modifier des coordonnées.
 
@@ -12,15 +12,19 @@ Depuis le dépôt GitHub, utilisez **Code → Download ZIP**, puis extrayez l’
 
 ## Fonctionnalités
 
-- **Thème intégré :** PPDS est aussi un thème webtrees, avec plusieurs palettes pour le site public, réglables depuis l’administration PPDS ; aucun thème tiers n’est requis.
+- **Thème public personnalisable :** PPDS est aussi un thème webtrees, sans thème tiers requis. La page privée **Apparence du site** propose 10 choix : Sepia, Clair, Sombre, Café au lait, Bleu sarcelle, Lagon bleu, Sage, Chocolat belge, Nocturne et Personnalisé. Elle comprend un aperçu, les descriptions, le contrôle de contraste, la comparaison avant/après, les codes hexadécimaux, la duplication des couleurs et un lien vers le site public. Sepia reste le choix par défaut et l’administration n’est pas modifiée.
+- **Navigateur familial configurable :** une option privée, désactivée par défaut, place les familles parentes et les parents par alliance en dernier sur toutes les fiches des personnes du site. Les familles du/de la conjoint(e) et les enfants par alliance sont affichés en premier ; l’ordre natif de webtrees est conservé tant que l’option est désactivée.
+- **Carte de dispersion enrichie :** choix public « Ancêtres Sosa », « Descendants des branches » ou « Les deux », filtre par couleur dans la légende et bouton « Tous ». Les cercles grandissent avec le nombre d’événements et les points proches sont regroupés dans chaque série. Les groupes sont sombres avec un nombre blanc et un liseré de la couleur de la série ; les points simples restent colorés sans numéro.
+- **Aide et plein écran de la carte :** bouton « ? » avec explication, popup ouverte vers la gauche et bouton « Plein écran » visible qui conserve le mode et le filtre dans la nouvelle fenêtre.
+- **Confidentialité de la carte :** pour les visiteurs non connectés, les personnes vivantes sont masquées et les liens sont retirés ; les personnes et lieux publics restent affichés sans liens. Les membres connectés conservent le comportement normal de webtrees.
+- **Annuaire des coordonnées des vivants :** trois modes (individu, couple et vivants sans coordonnées), dates de naissance, badges de toutes les branches Sosa, tri par nom puis prénom et affichage au format « NOM Prénom ». L’édition reste réservée aux personnes autorisées par webtrees ; les autres membres ont un accès en lecture seule.
+- **Accueil et statistiques :** nuage de noms cliquable, marquage Sosa, fiche personnalisée du visiteur, éventail des ancêtres imprimable et compteur global de générations. Les statistiques et les liens sont filtrés selon les droits ; les visiteurs ne voient que les compteurs publics autorisés.
 - **Bandeau du site :** image téléversée depuis l’administration et affichée en tête des pages.
-- **Accueil enrichi :** carte de dispersion géographique, nuage de noms cliquable, marquage Sosa, fiche personnalisée du visiteur et éventail des ancêtres imprimable.
 - **Pages de lignée :** pages Ancêtres et Descendants imprimables, avec étoiles de branche et lignée Sosa colorée.
 - **Fiche individu :** onglet « Lignée » et barre latérale « Numérotation Sosa » pour les membres connectés.
-- **Renseignements manquants :** contrôle des données manquantes de l’arbre.
-- **Annuaire des coordonnées des vivants :** une ligne par personne ou par couple, avec liste des vivants à relancer. L’édition des coordonnées est réservée aux personnes autorisées par webtrees ; les autres membres ont un accès en lecture seule.
-- **Pages guidées :** pages HTML en nombre illimité, placées dans le menu PPDS, le menu horizontal, le pied de page ou accessibles par lien direct. Visibilité : tous, visiteurs, membres ou administrateurs.
-- **CSS et JavaScript du site :** réglages par site, servis automatiquement par le module.
+- **Renseignements manquants :** contrôle des données manquantes de l’arbre, avec lectures optimisées.
+- **Pages guidées et administration :** pages HTML en nombre illimité, placées dans le menu PPDS, le menu horizontal, le pied de page ou accessibles par lien direct, avec visibilité pour tous, visiteurs, membres ou administrateurs. Les écrans « Pages guidées » et « Réglages du site » sont séparés et disposent d’un fil d’Ariane ; les réglages couvrent le contact, les statistiques, le bandeau, le favicon, la musique, le CSS/JavaScript et le bloc d’accueil.
+- **Masquage visuel pour les visiteurs :** réglages privés désactivés par défaut pour les faits de parenté, la case des parents et la recherche d’en-tête. Le CSS n’est injecté que pour les visiteurs non connectés ; il s’agit d’un masquage visuel, pas d’une protection côté serveur.
 
 ## Structure du module
 
@@ -33,8 +37,9 @@ Depuis le dépôt GitHub, utilisez **Code → Download ZIP**, puis extrayez l’
 
 ## Prérequis
 
-- **webtrees 2.2.6** et **PHP 8.3 ou supérieur**.
+- **webtrees 2.2.9** et **PHP 8.3 ou supérieur**.
 - **Aucune dépendance Composer :** le module est autonome.
+- **Navigateur familial :** l’option d’ordre personnalisé utilise le module natif « Family navigator » de webtrees ; il doit être activé.
 - **Éventail des ancêtres :** utilise le module `webtrees-fan-chart` s’il est installé ; sans lui, cette fonctionnalité est masquée.
 - **Statistiques enrichies :** le lien vers les statistiques est configurable dans les préférences PPDS et n’est pas indispensable au fonctionnement de base.
 - **Carte :** Leaflet est chargé depuis `unpkg.com` et les tuiles proviennent d’OpenStreetMap ; une connexion à ces services est nécessaire pour afficher la carte.
@@ -48,7 +53,7 @@ Depuis le dépôt GitHub, utilisez **Code → Download ZIP**, puis extrayez l’
 5. Dans webtrees, allez dans **Administration → Tous les modules** et activez **PPDS**.
 6. Videz le cache webtrees.
 7. Si vous souhaitez utiliser PPDS comme thème, sélectionnez-le comme thème du site.
-8. Ouvrez les préférences PPDS pour configurer les pages guidées, le courrier de contact, le bandeau, les CSS/JavaScript du site et le bloc d’accueil.
+8. Ouvrez les préférences PPDS pour configurer les pages guidées et les réglages du site, puis la page **Apparence du site** pour le thème public. Les options de masquage visuel et de navigateur familial sont dans **Réglages du site**.
 
 ## Mise à jour
 
@@ -68,11 +73,27 @@ Les réglages du module sont enregistrés dans webtrees ; ils ne sont pas perdus
 - **La carte reste vide :** vérifiez l’accès à `unpkg.com` et aux tuiles OpenStreetMap, ainsi que les bloqueurs de contenu du navigateur.
 - **L’annuaire est vide :** vérifiez que des personnes vivantes sont visibles avec vos droits, qu’elles ont au moins 16 ans et que leurs coordonnées sont renseignées.
 - **La modification des coordonnées est impossible :** votre compte doit avoir le droit de modifier la fiche webtrees correspondante. Les modifications passent par les changements en attente.
+- **L’ordre des familles ne change pas :** activez l’option correspondante dans **Réglages du site**, vérifiez que le module natif « Family navigator » est activé, puis videz le cache webtrees.
+- **La palette publique ne change pas :** ouvrez **Apparence du site**, choisissez une palette ou personnalisez les couleurs, enregistrez, puis videz le cache.
 - **Le thème PPDS n’est pas appliqué :** sélectionnez-le dans les réglages du thème du site, puis videz le cache.
 
 ## Confidentialité
 
 PPDS respecte les règles de confidentialité de webtrees : les personnes vivantes et privées ne sont pas exposées aux visiteurs non autorisés. Les pages guidées, l’annuaire et les outils sont filtrés selon les droits de l’utilisateur et la visibilité configurée.
+
+Sur la carte publique, les visiteurs non connectés ne voient pas les personnes vivantes et ne reçoivent pas de liens vers les fiches ; les membres connectés conservent le comportement normal. Le masquage visuel optionnel ne remplace pas ces droits webtrees et ne protège pas les données côté serveur.
+
+## Évolutions des PR
+
+- **PR #1 à #7 :** socle sécurisé, découpage en 24 fichiers PHP, documentation, confidentialité et optimisations.
+- **PR #8 à #10 :** séparation des réglages, fil d’Ariane et correction du pied de page.
+- **PR #11 à #19 :** carte accessible aux visiteurs, confidentialité, branches, générations et statistiques.
+- **PR #20 :** passage à la version 1.0.0.
+- **PR #21 à #24 :** dates, badges, tri et affichage du nom dans l’annuaire.
+- **PR #25 à #31 :** modes publics, filtre couleur, cercles dynamiques, groupes sombres, aide et plein écran.
+- **PR #32 à #36 :** page Apparence, palettes, aperçu, contraste et personnalisation.
+- **PR #37 :** masquage visuel configurable pour les visiteurs.
+- **PR #38 :** ordre des familles parentes et parents par alliance en dernier.
 
 ## Licence et crédits
 
@@ -80,4 +101,4 @@ Module personnalisé, distribué tel quel, sans garantie.
 
 La carte utilise **Leaflet** et **OpenStreetMap** ; leurs crédits sont affichés dans la carte.
 
-Les évolutions sont listées dans [CHANGELOG.md](CHANGELOG.md).
+Les principales évolutions sont résumées dans la section « Évolutions des PR » ci-dessus.
