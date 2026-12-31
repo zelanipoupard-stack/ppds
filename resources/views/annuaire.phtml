@@ -113,7 +113,7 @@ $annuaire_edit_form = static function (array $c, string $mode): string {
             <?php endif ?>
             <?php if ($mode === 'missing') : ?>
                 <th><?= I18N::translate('Personne à relancer') ?></th>
-                <th><?= I18N::translate('Âge approché') ?></th>
+                <th><?= I18N::translate('Âge approché / Date de naissance') ?></th>
             <?php endif ?>
         </tr>
     </thead>
@@ -155,7 +155,12 @@ $annuaire_edit_form = static function (array $c, string $mode): string {
                         <div class="small text-muted"><?= e($c['xref']) ?></div>
                         <?= $annuaire_edit_form($c, $mode) ?>
                     </td>
-                    <td><?= $c['age'] >= 0 ? e((string) $c['age']) . ' ans' : '—' ?></td>
+                    <td>
+                        <?= $c['age'] >= 0 ? e((string) $c['age']) . ' ans' : '—' ?>
+                        <?php if ($c['birth_date'] !== '') : ?>
+                            <span class="text-muted">— <?= e($c['birth_date']) ?></span>
+                        <?php endif ?>
+                    </td>
                 </tr>
             <?php endforeach ?>
         <?php endif ?>
