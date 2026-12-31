@@ -126,15 +126,15 @@ trait PpdsSosaTrait
      *
      * @return list<array{sosa:int,label:string,surn_m:string,surn_f:string,xref:string,note:string}>
      */
-    private function sosaBranches(Tree $tree): array
+    private function sosaBranches(Tree $tree, int|null $access_level = null): array
     {
-        $root = $this->resolveRoot($tree)['person'];
+        $root = $this->resolveRoot($tree, '', $access_level)['person'];
 
         if ($root === null) {
             return [];
         }
 
-        $people   = $this->sosaAncestors($root, 4)['people'];
+        $people   = $this->sosaAncestors($root, 4, $access_level)['people'];
         $branches = [];
 
         for ($number = 8; $number <= 14; $number += 2) {
@@ -145,8 +145,8 @@ trait PpdsSosaTrait
                 continue;
             }
 
-            $surn_m = $father !== null && $father->canShowName() ? $this->surnameOf($father) : '';
-            $surn_f = $mother !== null && $mother->canShowName() ? $this->surnameOf($mother) : '';
+            $surn_m = $father !== null && $father->canShowName($access_level) ? $this->surnameOf($father, $access_level) : '';
+            $surn_f = $mother !== null && $mother->canShowName($access_level) ? $this->surnameOf($mother, $access_level) : '';
             $label  = implode('-', array_filter([$surn_m, $surn_f], static fn (string $x): bool => $x !== ''));
 
             if ($label === '') {
@@ -160,7 +160,7 @@ trait PpdsSosaTrait
                 'label'  => $label,
                 'surn_m' => $surn_m,
                 'surn_f' => $surn_f,
-                'xref'   => $this->paternalFounder($anchor)->xref(),
+                'xref'   => $this->paternalFounder($anchor, $access_level)->xref(),
                 'note'   => '',
             ];
         }
@@ -169,10 +169,10 @@ trait PpdsSosaTrait
     }
 
     /**
-     * Le plus ancien individu visible portant ce patronyme et ce sexe,
+     * Le plus ancien individu portant ce patronyme et ce sexe, selon le niveau d’accès,
      * éventuellement parmi ceux dont le lieu de naissance est renseigné.
      */
-    private function earliestAncestor(Tree $tree, string $surname, string $sex, bool $with_place): ?Individual
+    private function earliestAncestor(Tree $tree, string $surname, string $sex, bool $with_place, int|null $access_level = null): ?Individual
     {
         if ($surname === '') {
             return null;
@@ -208,12 +208,26 @@ trait PpdsSosaTrait
             $checked[$xref] = true;
             $person         = Registry::individualFactory()->make($xref, $tree);
 
-            if (!$person instanceof Individual || !$person->canShow() || !$person->canShowName() || !$person->getBirthDate()->isOK()) {
+            if (!$person instanceof Individual || !$person->canShow($access_level) || !$person->canShowName($access_level)) {
                 continue;
             }
 
-            if ($with_place && $person->getBirthPlace()->fullName() === '') {
+            if ($access_level === null) {
+                if (!$person->getBirthDate()->isOK()) {
+                    continue;
+                }
+            } elseif ($this->birthYear($person, $access_level) === '') {
                 continue;
+            }
+
+            if ($with_place) {
+                $birth_place = $access_level === null
+                    ? $person->getBirthPlace()->fullName()
+                    : $this->birthPlace($person, $access_level);
+
+                if ($birth_place === '') {
+                    continue;
+                }
             }
 
             return $person;
@@ -230,9 +244,9 @@ trait PpdsSosaTrait
      *
      * @return array{people: array<int,Individual>, ambiguous: list<string>}
      */
-    private function sosaAncestors(Individual $root, int $generations): array
+    private function sosaAncestors(Individual $root, int $generations, int|null $access_level = null): array
     {
-        if (!$root->canShow() || !$root->canShowName()) {
+        if (!$root->canShow($access_level) || !$root->canShowName($access_level)) {
             return ['people' => [], 'ambiguous' => []];
         }
 
@@ -255,8 +269,8 @@ trait PpdsSosaTrait
             $first_family = null;
             $family_count = 0;
 
-            foreach ($person->childFamilies() as $family) {
-                if (!$family->canShow() || !$family->canShowName()) {
+            foreach ($person->childFamilies($access_level) as $family) {
+                if (!$family->canShow($access_level) || !$family->canShowName($access_level)) {
                     continue;
                 }
 
@@ -272,15 +286,15 @@ trait PpdsSosaTrait
                 continue;
             }
 
-            $father = $first_family->husband();
-            $mother = $first_family->wife();
+            $father = $first_family->husband($access_level);
+            $mother = $first_family->wife($access_level);
 
-            if ($father instanceof Individual && $father->canShow() && $father->canShowName()) {
+            if ($father instanceof Individual && $father->canShow($access_level) && $father->canShowName($access_level)) {
                 $people[$number * 2] = $father;
                 $queue[]             = $number * 2;
             }
 
-            if ($mother instanceof Individual && $mother->canShow() && $mother->canShowName()) {
+            if ($mother instanceof Individual && $mother->canShow($access_level) && $mother->canShowName($access_level)) {
                 $people[$number * 2 + 1] = $mother;
                 $queue[]                 = $number * 2 + 1;
             }
@@ -293,21 +307,21 @@ trait PpdsSosaTrait
      * Ancêtre souche d'une branche : on remonte la lignée paternelle
      * (père, père du père, …) jusqu'à la personne sans père connu.
      */
-    private function paternalFounder(Individual $person): Individual
+    private function paternalFounder(Individual $person, int|null $access_level = null): Individual
     {
         $visited = [$person->xref() => true];
 
         while (count($visited) < self::MAX_ANCESTORS) {
             $father = null;
 
-            foreach ($person->childFamilies() as $family) {
-                if (!$family->canShow() || !$family->canShowName()) {
+            foreach ($person->childFamilies($access_level) as $family) {
+                if (!$family->canShow($access_level) || !$family->canShowName($access_level)) {
                     continue;
                 }
 
-                $husband = $family->husband();
+                $husband = $family->husband($access_level);
 
-                if ($husband instanceof Individual && $husband->canShow() && $husband->canShowName()) {
+                if ($husband instanceof Individual && $husband->canShow($access_level) && $husband->canShowName($access_level)) {
                     $father = $husband;
                     break;
                 }

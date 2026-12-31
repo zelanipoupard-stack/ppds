@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Fisharebest\Webtrees\Auth;
 use Fisharebest\Webtrees\I18N;
 use Fisharebest\Webtrees\Individual;
 use Fisharebest\Webtrees\Registry;
@@ -155,7 +156,7 @@ JS;
 
         // Le JS « arbre interactif plein écran » n'est nécessaire que si le
         // conteneur des branches est calculé (liens onclick ppdsOpenTree).
-        $prefix = isset($builders['branches']) ? $this->openTreeJs() : '';
+        $prefix = isset($builders['branches']) && Auth::check() ? $this->openTreeJs() : '';
 
         return $this->contactCss() . '<script>' . $prefix . str_replace('__TARGETS__', $json, $script) . '</script>';
     }
@@ -198,13 +199,15 @@ JS;
     }
 
     /**
-     * « 🌿 Nos branches » : pour chaque branche configurée, lien vers l'arbre
-     * interactif, statistiques au survol du nom, remerciements au survol, et
-     * lieu d'origine du plus ancien ancêtre portant chaque patronyme (♂ et ♀).
+     * « 🌿 Nos branches » : statistiques au survol du nom, remerciements au survol,
+     * et lieu d'origine du plus ancien ancêtre portant chaque patronyme (♂ et ♀).
+     * Les liens vers l'arbre interactif sont réservés aux connectés.
      */
     private function branchesHtml(Tree $tree, int $block_id): string
     {
-        $branches = $this->sosaBranches($tree);
+        $access_level = Auth::check() ? null : Auth::PRIV_HIDE;
+        $is_member    = $access_level === null;
+        $branches     = $this->sosaBranches($tree, $access_level);
 
         if ($branches === []) {
             return '';
@@ -220,24 +223,24 @@ JS;
             . '<h3 style="margin-top:0; color:#c2185b;">🌿 Nos branches</h3>';
 
         foreach ($branches as $branch) {
-            $male   = $this->earliestAncestor($tree, $branch['surn_m'], 'M', false);
-            $female = $this->earliestAncestor($tree, $branch['surn_f'], 'F', false);
+            $male   = $this->earliestAncestor($tree, $branch['surn_m'], 'M', false, $access_level);
+            $female = $this->earliestAncestor($tree, $branch['surn_f'], 'F', false, $access_level);
 
-            $fallback_male   = $this->earliestAncestor($tree, $branch['surn_m'], 'M', true);
-            $fallback_female = $this->earliestAncestor($tree, $branch['surn_f'], 'F', true);
+            $fallback_male   = $this->earliestAncestor($tree, $branch['surn_m'], 'M', true, $access_level);
+            $fallback_female = $this->earliestAncestor($tree, $branch['surn_f'], 'F', true, $access_level);
 
             $xref = $branch['xref'];
 
             // Popup de statistiques au survol du nom de la branche (v0.7.0).
             $founder = $xref !== '' ? Registry::individualFactory()->make($xref, $tree) : null;
-            $stats   = $founder instanceof Individual ? $this->branchStats($founder) : null;
+            $stats   = $founder instanceof Individual ? $this->branchStats($founder, $access_level) : null;
 
             $stats_popup = $stats === null || $stats['individuals'] < 1 ? '' : '<span class="ppds-popup">'
                 . I18N::number($stats['generations']) . ' génération(s), '
                 . I18N::number($stats['individuals']) . ' individu(s), '
                 . I18N::number($stats['families']) . ' famille(s)</span>';
 
-            if ($xref !== '') {
+            if ($is_member && $xref !== '') {
                 $url = route('module', ['module' => 'tree', 'action' => 'Chart', 'tree' => $tree->name(), 'xref' => $xref]);
 
                 $link = '<a class="ppds-lien" href="' . e($url) . '" target="_blank" onclick="return window.ppdsOpenTree(this.href);"'
@@ -258,8 +261,8 @@ JS;
                     . '<span class="ppds-popup">' . str_replace(["\r\n", "\r", "\n"], '<br>', e($branch['note'])) . '</span></span>';
             }
 
-            $html .= '<br>&#x2642; Originaire de ' . $this->originText($male, $fallback_male)
-                . '<br>&#x2640; Originaire de ' . $this->originText($female, $fallback_female)
+            $html .= '<br>&#x2642; Originaire de ' . $this->originText($male, $fallback_male, $access_level)
+                . '<br>&#x2640; Originaire de ' . $this->originText($female, $fallback_female, $access_level)
                 . '</p>';
         }
 
@@ -270,13 +273,13 @@ JS;
      * Statistiques d'une branche, calculées depuis l'ancêtre souche :
      * générations (la souche = génération 1), individus et familles.
      *
-     * Comptage limité aux personnes et familles visibles pour l’utilisateur courant.
+     * Comptage selon le niveau d’accès fourni ; par défaut, seulement les enregistrements visibles.
      *
      * @return array{generations:int, individuals:int, families:int}
      */
-    private function branchStats(Individual $founder): array
+    private function branchStats(Individual $founder, int|null $access_level = null): array
     {
-        if (!$founder->canShow() || !$founder->canShowName()) {
+        if (!$founder->canShow($access_level) || !$founder->canShowName($access_level)) {
             return ['generations' => 0, 'individuals' => 0, 'families' => 0];
         }
 
@@ -291,19 +294,19 @@ JS;
             $next = [];
 
             foreach ($level as $person) {
-                if (!$person->canShow() || !$person->canShowName()) {
+                if (!$person->canShow($access_level) || !$person->canShowName($access_level)) {
                     continue;
                 }
 
-                foreach ($person->spouseFamilies() as $family) {
-                    if (!$family->canShow() || !$family->canShowName()) {
+                foreach ($person->spouseFamilies($access_level) as $family) {
+                    if (!$family->canShow($access_level) || !$family->canShowName($access_level)) {
                         continue;
                     }
 
                     $families[$family->xref()] = true;
 
-                    foreach ($family->children() as $child) {
-                        if (!$child instanceof Individual || !$child->canShow() || !$child->canShowName() || isset($seen[$child->xref()])) {
+                    foreach ($family->children($access_level) as $child) {
+                        if (!$child instanceof Individual || !$child->canShow($access_level) || !$child->canShowName($access_level) || isset($seen[$child->xref()])) {
                             continue;
                         }
 

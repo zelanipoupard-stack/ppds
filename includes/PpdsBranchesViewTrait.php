@@ -2,13 +2,29 @@
 
 declare(strict_types=1);
 
+use Fisharebest\Webtrees\Gedcom;
 use Fisharebest\Webtrees\Individual;
+use Fisharebest\Webtrees\Place;
 use Fisharebest\Webtrees\Tree;
 
 trait PpdsBranchesViewTrait
 {
-    private function surnameOf(Individual $person): string
+    private function surnameOf(Individual $person, int|null $access_level = null): string
     {
+        if ($access_level !== null) {
+            foreach ($person->facts(['NAME'], false, $access_level, true) as $fact) {
+                if (preg_match('/\n2 SURN\s+(.+)/', $fact->gedcom(), $match) === 1) {
+                    return mb_strtoupper(trim($match[1]));
+                }
+
+                if (preg_match('/\/([^\/]+)\//', $fact->gedcom(), $match) === 1) {
+                    return mb_strtoupper(trim($match[1]));
+                }
+            }
+
+            return '';
+        }
+
         $names   = $person->getAllNames();
         $primary = $person->getPrimaryName();
 
@@ -58,23 +74,55 @@ trait PpdsBranchesViewTrait
         }
     }
 
+    private function birthPlace(Individual $individual, int|null $access_level = null): string
+    {
+        if ($access_level === null) {
+            return $individual->getBirthPlace()->fullName();
+        }
+
+        foreach ($individual->facts(Gedcom::BIRTH_EVENTS, false, $access_level) as $fact) {
+            if (preg_match('/\n(?:2 PLAC|3 (?:ROMN|FONE|_HEB))\s+(.+)/', $fact->gedcom(), $match) === 1) {
+                return (new Place($match[1], $individual->tree()))->fullName();
+            }
+        }
+
+        return '';
+    }
+
+    private function birthYear(Individual $individual, int|null $access_level = null): string
+    {
+        if ($access_level === null) {
+            return $individual->getBirthDate()->minimumDate()->format('%Y');
+        }
+
+        foreach ($individual->facts(Gedcom::BIRTH_EVENTS, false, $access_level, true) as $fact) {
+            $date = $fact->date();
+
+            if ($date->isOK()) {
+                return $date->minimumDate()->format('%Y');
+            }
+        }
+
+        return '';
+    }
+
     /**
-     * « lieu (vers année) » avec lien vers la fiche ; repli sur le lieu connu le plus ancien.
+     * « lieu (vers année) », avec lien pour les connectés ; repli sur le lieu connu le plus ancien.
      */
-    private function originText(?Individual $individual, ?Individual $fallback): string
+    private function originText(?Individual $individual, ?Individual $fallback, int|null $access_level = null): string
     {
         if ($individual === null) {
             return '… <em>(ancêtre pas encore identifié)</em>';
         }
 
-        $place = $individual->getBirthPlace()->fullName();
-        $year  = $individual->getBirthDate()->minimumDate()->format('%Y');
+        $place = $this->birthPlace($individual, $access_level);
+        $year  = $this->birthYear($individual, $access_level);
 
         if ($place !== '') {
             $text = $place;
         } elseif ($fallback !== null) {
-            $text = $fallback->getBirthPlace()->fullName()
-                . ' <span style="font-size:0.85em; color:#7a6a55;">(vers ' . $fallback->getBirthDate()->minimumDate()->format('%Y')
+            $text = $this->birthPlace($fallback, $access_level)
+                . ' <span style="font-size:0.85em; color:#7a6a55;">(vers ' . $this->birthYear($fallback, $access_level)
                 . ', lieu de naissance le plus ancien connu de la branche)</span>';
         } else {
             $text = 'lieu inconnu';
@@ -82,6 +130,10 @@ trait PpdsBranchesViewTrait
 
         if ($place !== '' && $year !== '') {
             $text .= ' <span style="font-size:0.85em; color:#7a6a55;">(vers ' . $year . ')</span>';
+        }
+
+        if ($access_level !== null) {
+            return $text;
         }
 
         return '<a href="' . e($individual->url()) . '">' . $text . '</a>';
