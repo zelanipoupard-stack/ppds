@@ -12,6 +12,8 @@ use Fisharebest\Webtrees\Tree;
 
 trait PpdsMapTrait
 {
+    private const int MAP_CLUSTER_PRECISION = 2;
+
     /* ---------------------------------------------------------------------
      * CARTE DE DISPERSION
      * ------------------------------------------------------------------ */
@@ -209,7 +211,7 @@ trait PpdsMapTrait
                     }
 
                     $facts_total++;
-                    $key = $si . '|' . round($coords[0], 5) . '|' . round($coords[1], 5);
+                    $key = $si . '|' . round($coords[0], self::MAP_CLUSTER_PRECISION) . '|' . round($coords[1], self::MAP_CLUSTER_PRECISION);
 
                     if (!isset($places[$key])) {
                         $places[$key] = [
@@ -220,6 +222,8 @@ trait PpdsMapTrait
                             'sosa'  => (bool) ($s['sosa'] ?? false),
                             'count' => 0,
                             'items' => [],
+                            'item_keys' => [],
+                            'names' => [],
                         ];
                     }
 
@@ -230,12 +234,14 @@ trait PpdsMapTrait
                         $pf['date'] !== '' ? ' (' . e($pf['date']) . ')' : ''
                     );
 
-                    // Dédoublonnage (même mariage via les deux époux, même personne
-                    // présente dans plusieurs séries).
-                    if (in_array($item, $places[$key]['items'], true)) {
+                    $places[$key]['names'][$pf['place']] = true;
+                    $item_key = $item . '|' . $pf['place'];
+
+                    if (in_array($item_key, $places[$key]['item_keys'], true)) {
                         continue;
                     }
 
+                    $places[$key]['item_keys'][] = $item_key;
                     $places[$key]['count']++;
 
                     if (count($places[$key]['items']) < self::MAX_POPUP_ITEMS) {
@@ -542,7 +548,13 @@ trait PpdsMapTrait
         $markers = [];
 
         foreach ($places as $p) {
-            $popup = '<div style="min-width:200px"><strong>' . e($p['name']) . '</strong>'
+            $place_name = isset($p['names']) && $p['names'] !== []
+                ? implode(' / ', array_keys($p['names']))
+                : $p['name'];
+            $count = max(1, (int) $p['count']);
+            $radius = ($p['sosa'] ? 5 : 10) + min(20, (int) floor(log($count, 2)) * 2);
+
+            $popup = '<div style="min-width:200px"><strong>' . e($place_name) . '</strong>'
                 . '<ul class="mb-0 ps-3">' . implode('', $p['items'])
                 . ($p['count'] > self::MAX_POPUP_ITEMS ? '<li>… +' . ($p['count'] - self::MAX_POPUP_ITEMS) . ' autres</li>' : '')
                 . '</ul></div>';
@@ -551,7 +563,8 @@ trait PpdsMapTrait
                 'lat'   => $p['lat'],
                 'lon'   => $p['lon'],
                 'color' => $p['color'],
-                'r'     => $p['sosa'] ? 5 : 10,
+                'r'     => $radius,
+                'count' => $count,
                 'fill'  => $p['sosa'] ? 0.95 : 0.45,
                 'popup' => $popup,
             ];
@@ -598,6 +611,13 @@ trait PpdsMapTrait
         color: p.color, fillColor: p.color, fillOpacity: p.fill
       });
       m.bindPopup(p.popup, { maxHeight: 220 });
+      if (p.count > 1) {
+        m.bindTooltip(String(p.count), {
+          permanent: true,
+          direction: 'center',
+          className: 'ppds-map-count'
+        });
+      }
       m.addTo(map);
       layers.push(m);
     });
@@ -687,12 +707,15 @@ HTML;
             . $reset
             . '<ul class="list-unstyled mb-0">' . $items . '</ul>'
             . '<div>' . sprintf('%d événement(s) géolocalisé(s).', $facts_total) . '</div>'
+            . '<div class="small text-muted">La taille de base est de 5 px pour Sosa et 10 px pour les branches ; elle augmente avec le nombre d’événements au même lieu. Les points proches sont regroupés au sein de chaque série.</div>'
             . '</div>'
             . '<style>'
             . '.ppds-legend-item{display:flex;align-items:center;gap:.4rem;margin-bottom:.3rem;min-width:0;}'
             . '.ppds-badge{width:12px;height:12px;border:1px solid rgba(0,0,0,.25);padding:0;vertical-align:middle;flex:0 0 auto;}'
             . '.ppds-badge-link{display:inline-block;cursor:pointer;}'
             . '.ppds-badge-link[aria-current="true"]{outline:2px solid #333;outline-offset:1px;}'
+            . '.ppds-map-count{background:transparent;border:0;box-shadow:none;color:#fff;font-size:10px;font-weight:bold;text-shadow:0 0 2px #000;}'
+            . '.ppds-map-count::before{display:none;}'
             . '.ppds-label{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.9rem;}'
             . '.ppds-legend-item a{font-size:.9rem;}'
             . '.ppds-confidential{font-size:.9rem;cursor:help;}'
