@@ -144,9 +144,7 @@ trait PpdsAnnuairePageTrait
         $gedcom = '';
 
         foreach ($record->facts($tags) as $fact) {
-            if ($fact->canShow()) {
-                $gedcom .= "\n" . $this->ppdsPrivatizeFactGedcom($fact);
-            }
+            $gedcom .= "\n" . $this->ppdsPrivatizeFactGedcom($fact);
         }
 
         return $gedcom;

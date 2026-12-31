@@ -156,7 +156,12 @@ trait PpdsAnnuaireScanTrait
 
         /* ---------------- Lectures SQL (tout en une passe) ---------------- */
 
-        $xrefs_of = DB::table('individuals')->where('i_file', '=', $tree->id())->pluck('i_id');
+        $individuals = DB::table('individuals')->where('i_file', '=', $tree->id())->get(['i_id', 'i_gedcom']);
+
+        $families_gedcom = [];
+        foreach (DB::table('families')->where('f_file', '=', $tree->id())->get(['f_id', 'f_gedcom']) as $family_row) {
+            $families_gedcom[(string) $family_row->f_id] = $family_row->f_gedcom;
+        }
 
         $families_of = [];
         foreach (DB::table('link')->where('l_file', '=', $tree->id())->where('l_type', '=', 'FAMS')->get(['l_from', 'l_to']) as $r) {
@@ -202,8 +207,8 @@ trait PpdsAnnuaireScanTrait
 
         $candidates = [];
 
-        foreach ($xrefs_of as $xref) {
-            $xref = (string) $xref;
+        foreach ($individuals as $individual_row) {
+            $xref = (string) $individual_row->i_id;
             // Portée Sosa : ne garder que les ancêtres Sosa, ou au contraire les exclure.
             if ($sosa_xrefs !== null) {
                 $is_sosa = isset($sosa_xrefs[$xref]);
@@ -217,7 +222,7 @@ trait PpdsAnnuaireScanTrait
                 }
             }
 
-            $person = Registry::individualFactory()->make($xref, $tree);
+            $person = Registry::individualFactory()->make($xref, $tree, $individual_row->i_gedcom);
 
             if (!$person instanceof Individual || !$person->canShow() || !$person->canShowName()) {
                 continue;
@@ -259,7 +264,7 @@ trait PpdsAnnuaireScanTrait
             $marriage_txt = '';
 
             foreach ($families_of[$xref] ?? [] as $f_xref) {
-                $family = Registry::familyFactory()->make($f_xref, $tree);
+                $family = Registry::familyFactory()->make($f_xref, $tree, $families_gedcom[$f_xref] ?? null);
 
                 if (!$family instanceof Family || !$family->canShow()) {
                     continue;
