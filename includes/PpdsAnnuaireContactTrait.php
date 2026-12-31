@@ -279,11 +279,13 @@ trait PpdsAnnuaireContactTrait
 
             $nm = $this->nameData($person);
 
+            $display_name = trim($nm['surn'] . ' ' . $nm['givn']);
+
             $branch_memberships ??= $this->branchMemberships($tree);
 
             $cell = [
                 'xref'  => $xref,
-                'name'  => $nm['full'] !== '' ? $nm['full'] : e($xref),
+                'name'  => $display_name !== '' ? e($display_name) : ($nm['full'] !== '' ? $nm['full'] : e($xref)),
                 'url'   => $individual_url . rawurlencode($xref),
                 'age'   => $status['age'],
                 'birth_date' => $birth_date->isOK() ? strip_tags($birth_date->display()) : '',
