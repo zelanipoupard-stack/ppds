@@ -54,6 +54,7 @@ trait PpdsPagesAdminTrait
 
         return $this->viewResponse($this->name() . '::config', [
             'title'                  => $this->title(),
+            'module_name'            => $this->name(),
             'tree'                   => $tree,
             'pages_admin_url'        => $pages_admin_url,
             'settings_url'           => $settings_url,
