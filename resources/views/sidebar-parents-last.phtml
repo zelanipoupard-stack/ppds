@@ -1,0 +1,22 @@
+<?php
+
+declare(strict_types=1);
+
+?>
+<div class="wt-sidebar-content wt-sidebar-family-navigator">
+    <?php foreach ($individual->spouseFamilies() as $family) : ?>
+        <?= view('modules/family_nav/sidebar-family', ['individual' => $individual, 'family' => $family, 'relationship_service' => $relationship_service, 'title' => $individual->getSpouseFamilyLabel($family)]) ?>
+    <?php endforeach ?>
+
+    <?php foreach ($individual->spouseStepFamilies() as $family) : ?>
+        <?= view('modules/family_nav/sidebar-family', ['individual' => $individual, 'family' => $family, 'relationship_service' => $relationship_service, 'title' => $family->fullName()]) ?>
+    <?php endforeach ?>
+
+    <?php foreach ($individual->childFamilies() as $family) : ?>
+        <?= view('modules/family_nav/sidebar-family', ['individual' => $individual, 'family' => $family, 'relationship_service' => $relationship_service, 'title' => $individual->getChildFamilyLabel($family)]) ?>
+    <?php endforeach ?>
+
+    <?php foreach ($individual->childStepFamilies() as $family) : ?>
+        <?= view('modules/family_nav/sidebar-family', ['individual' => $individual, 'family' => $family, 'relationship_service' => $relationship_service, 'title' => $individual->getStepFamilyLabel($family)]) ?>
+    <?php endforeach ?>
+</div>

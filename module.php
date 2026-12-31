@@ -307,6 +307,10 @@ return new class extends MinimalTheme implements ModuleCustomInterface, ModuleBl
         // même si la table de routage n'est pas encore installée.
         try {
             View::registerNamespace($this->name(), $this->resourcesFolder() . 'views/');
+
+            if ((string) $this->getPreference(self::PREF_FAMILY_PARENTS_LAST, '') === '1') {
+                View::registerCustomView('::modules/family_nav/sidebar', $this->name() . '::sidebar-parents-last');
+            }
         } catch (\Throwable $e) {
             $namespace_error = 'namespace des vues : ' . $e->getMessage();
         }
@@ -1157,6 +1161,7 @@ FWSEPIA;
     private const string PREF_VISUAL_HIDE_RELATION_FACTS = 'ppds_visual_hide_relation_facts';
     private const string PREF_VISUAL_HIDE_SHOW_RELATIVES = 'ppds_visual_hide_show_relatives';
     private const string PREF_VISUAL_HIDE_HEADER_SEARCH = 'ppds_visual_hide_header_search';
+    private const string PREF_FAMILY_PARENTS_LAST = 'ppds_family_parents_last';
 
     /** Bandeau téléversé : extension enregistrée (vide = aucun bandeau). */
     private const string PREF_BANNER_EXT    = 'ppds_banner_ext';
