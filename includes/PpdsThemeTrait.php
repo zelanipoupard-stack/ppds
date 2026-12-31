@@ -52,6 +52,12 @@ trait PpdsThemeTrait
             'sepia' => 'Sepia',
             'light' => 'Clair',
             'dark' => 'Sombre',
+            'coffeeandcream' => 'Café au lait',
+            'tealtop' => 'Bleu sarcelle',
+            'bluelagoon' => 'Lagon bleu',
+            'sage' => 'Sage',
+            'belgianchocolate' => 'Chocolat belge',
+            'nocturnal' => 'Nocturne',
             'custom' => 'Personnalisé',
         ];
     }
@@ -249,6 +255,22 @@ trait PpdsThemeTrait
             return $light;
         }
 
+        $webtrees = [
+            'coffeeandcream' => ['#d4c7a7', '#93724f', '#93724f', '#f4ead1', '#553e2f', '#ffffff'],
+            'tealtop' => ['#34775a', '#52bf90', '#51b389', '#d2f4e6', '#ffffff', '#ffffff'],
+            'bluelagoon' => ['#5ab5ee', '#2385c2', '#5ab5ee', '#e6f5ff', '#ffffff', '#ffffff'],
+            'sage' => ['#767647', '#ccccaa', '#ccccaa', '#eeeedd', '#333333', '#ffffff'],
+            'belgianchocolate' => ['#971702', '#311900', '#af2604', '#f6edd5', '#ffffff', '#ffffff'],
+            'nocturnal' => ['#0a2352', '#9fa8d5', '#6a78be', '#e0e1f0', '#ffffff', '#ffffff'],
+        ];
+
+        if (isset($webtrees[$palette])) {
+            $colors = $webtrees[$palette];
+            $base = $this->fwIsDark($colors[3]) ? $dark : $light;
+
+            return array_merge($base, $this->fwWebtreesPalette($colors));
+        }
+
         $colors = $this->publicColors();
         $base = $this->fwIsDark($colors['background']) ? $dark : $light;
         $link_hover = $this->fwIsDark($colors['link'])
@@ -292,6 +314,64 @@ trait PpdsThemeTrait
             '--fa-chart-box-bg' => $colors['card'],
             '--fa-shadow' => '0 2px 10px ' . $this->fwRgba($colors['text'], .18),
         ]);
+    }
+
+    private function fwWebtreesPalette(array $colors): array
+    {
+        $header = $colors[0];
+        $secondary = $colors[1];
+        $accent = $colors[2];
+        $background = $colors[3];
+        $darkBackground = $this->fwIsDark($background);
+        $text = $colors[4];
+
+        if ($darkBackground === $this->fwIsDark($text)) {
+            $text = $darkBackground ? '#f3f4f6' : '#333333';
+        }
+
+        $headerText = $this->fwIsDark($header) ? $colors[4] : $colors[5];
+
+        if ($this->fwIsDark($header) === $this->fwIsDark($headerText)) {
+            $headerText = $this->fwIsDark($header) ? '#ffffff' : '#1f2937';
+        }
+
+        $link = $this->fwIsDark($secondary) ? $secondary : $this->fwShade($secondary, -35);
+        $linkHover = $this->fwIsDark($link) ? $this->fwShade($link, -20) : $this->fwShade($link, 20);
+        $muted = $this->fwIsDark($text) ? $this->fwShade($text, 30) : $this->fwShade($text, -25);
+        $card = $darkBackground ? $this->fwShade($background, 8) : '#ffffff';
+        $border = $darkBackground ? $this->fwShade($background, 20) : $this->fwShade($background, -15);
+        $buttonHover = $this->fwIsDark($header) ? $this->fwShade($header, 20) : $this->fwShade($header, -20);
+
+        return [
+            '--fa-bg' => $background,
+            '--fa-fg' => $text,
+            '--fa-muted' => $muted,
+            '--fa-card' => $card,
+            '--fa-border' => $border,
+            '--fa-primary' => $link,
+            '--fa-accent' => $accent,
+            '--fa-accent-lt' => $header,
+            '--fa-link' => $link,
+            '--fa-link-hover' => $linkHover,
+            '--fa-link-rgb' => $this->fwRgb($link),
+            '--fa-link-hover-rgb' => $this->fwRgb($linkHover),
+            '--fa-header-bg' => $header,
+            '--fa-header-fg' => $headerText,
+            '--fa-header-fg-muted' => $this->fwRgba($headerText, .65),
+            '--fa-header-accent' => $accent,
+            '--fa-table-head-bg' => $darkBackground ? $this->fwShade($background, 8) : $this->fwShade($background, -5),
+            '--fa-table-stripe' => $this->fwRgba($secondary, .05),
+            '--fa-table-hover' => $this->fwRgba($secondary, .12),
+            '--fa-input-bg' => $card,
+            '--fa-input-border' => $border,
+            '--fa-focus-ring' => $this->fwRgba($accent, .35),
+            '--fa-btn-bg' => $header,
+            '--fa-btn-fg' => $headerText,
+            '--fa-btn-hover-bg' => $buttonHover,
+            '--fa-chart-line' => $border,
+            '--fa-chart-box-bg' => $card,
+            '--fa-shadow' => '0 2px 10px ' . $this->fwRgba($text, .18),
+        ];
     }
 
     private function fwPreviewColors(string $palette): array
