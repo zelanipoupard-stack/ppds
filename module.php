@@ -164,6 +164,9 @@ return new class extends MinimalTheme implements ModuleCustomInterface, ModuleBl
     private const string PPDS_ROUTE_SETTINGS_NAME = 'ppds-site-settings';
     private const string PPDS_ROUTE_SETTINGS_POST_NAME = 'ppds-site-settings-post';
     private const string PPDS_ROUTE_SETTINGS_URL  = '/tree/{tree}/ppds-site-settings';
+    private const string PPDS_ROUTE_APPEARANCE_NAME = 'ppds-appearance';
+    private const string PPDS_ROUTE_APPEARANCE_POST_NAME = 'ppds-appearance-post';
+    private const string PPDS_ROUTE_APPEARANCE_URL  = '/tree/{tree}/ppds-appearance';
 
     /**
      * Préfixe des préférences des pages guidées : ppds_page_{i}_menu/_title/
@@ -337,6 +340,8 @@ return new class extends MinimalTheme implements ModuleCustomInterface, ModuleBl
             'route administration pages (POST)' => fn (): bool => $routes->post(self::ROUTE_PAGES_POST_NAME, self::ROUTE_PAGES_URL, $this) !== null,
             'route réglages du site' => fn (): bool => $routes->get(self::PPDS_ROUTE_SETTINGS_NAME, self::PPDS_ROUTE_SETTINGS_URL, $this) !== null,
             'route réglages du site (POST)' => fn (): bool => $routes->post(self::PPDS_ROUTE_SETTINGS_POST_NAME, self::PPDS_ROUTE_SETTINGS_URL, $this) !== null,
+            'route apparence du site' => fn (): bool => $routes->get(self::PPDS_ROUTE_APPEARANCE_NAME, self::PPDS_ROUTE_APPEARANCE_URL, $this) !== null,
+            'route apparence du site (POST)' => fn (): bool => $routes->post(self::PPDS_ROUTE_APPEARANCE_POST_NAME, self::PPDS_ROUTE_APPEARANCE_URL, $this) !== null,
         ];
 
         $errors = isset($namespace_error) ? [$namespace_error] : [];
@@ -378,7 +383,7 @@ return new class extends MinimalTheme implements ModuleCustomInterface, ModuleBl
      * (les styles proviennent d'un thème tiers archivé, fourni sous
      * licence GPL-3.0 et embarqué ici). ppds étend MinimalTheme : les vues
      * sont celles du thème minimal du cœur de webtrees, habillées par les
-     * feuilles de style ci-dessous (base + palette Sepia, seule active).
+     * feuilles de style ci-dessous (base + palette choisie).
      * ------------------------------------------------------------------ */
 
     private const string ROUTE_FW_CSS_NAME = 'ppds-fw-css';
@@ -403,17 +408,22 @@ return new class extends MinimalTheme implements ModuleCustomInterface, ModuleBl
     }
 
     /**
-     * Bootstrap 5.3 ne connaît pas [data-bs-theme=auto] : palette Sepia
-     * seule active, donc schéma clair.
+     * Adapte le schéma Bootstrap à la palette publique.
      */
     public function bootstrapColorScheme(): string
     {
-        return 'light';
+        $palette = $this->fwPalette();
+
+        if ($palette === 'custom') {
+            return $this->fwIsDark($this->publicColors()['background']) ? 'dark' : 'light';
+        }
+
+        return $palette === 'dark' ? 'dark' : 'light';
     }
 
     /**
-     * Menu d'en-tête : items du thème minimal, SANS sélecteur de palette
-     * (une seule palette active : sepia).
+     * Menu d'en-tête : items du thème minimal, SANS sélecteur de palette.
+     * Le thème public est réglé dans l’administration PPDS.
      *
      * @param Tree|null $tree
      *
@@ -1089,6 +1099,15 @@ FWSEPIA;
                 '',
                 ['rel' => 'nofollow']
             );
+
+            if (Auth::isAdmin()) {
+                $member_items[] = new Menu(
+                    I18N::translate('Apparence du site'),
+                    $this->ppdsUrl(self::PPDS_ROUTE_APPEARANCE_URL, ['tree' => $tree->name()]),
+                    '',
+                    ['rel' => 'nofollow']
+                );
+            }
         }
 
         $items = array_merge($member_items, $page_items);
@@ -1132,6 +1151,8 @@ FWSEPIA;
      */
 
     private const string PREF_CONTACT_EMAIL = 'ppds_contact_email';
+    private const string PREF_PUBLIC_PALETTE = 'ppds_public_palette';
+    private const string PREF_PUBLIC_COLORS = 'ppds_public_colors';
 
     /** Bandeau téléversé : extension enregistrée (vide = aucun bandeau). */
     private const string PREF_BANNER_EXT    = 'ppds_banner_ext';

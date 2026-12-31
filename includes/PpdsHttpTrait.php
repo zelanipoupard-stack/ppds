@@ -114,19 +114,22 @@ trait PpdsHttpTrait
         ->withHeader('Cache-Control', 'public, max-age=3600');
 }
 
-        // Feuilles de style du thème embarqué (?f=base|sepia). Contenu
-        // embarqué dans le module : aucun fichier tiers nécessaire.
+        // Feuilles de style du thème embarqué (?f=base|palette).
+        // Contenu embarqué dans le module : aucun fichier tiers nécessaire.
         if (str_contains($target, 'ppds-fw-css')) {
             $f = (string) ($request->getQueryParams()['f'] ?? 'base');
 
-            $map = [
-                'base'  => self::FW_CSS_BASE,
-                'sepia' => self::FW_CSS_SEPIA,
-            ];
+            if ($f === 'base' || !isset($this->fwPalettes()[$f])) {
+                $css = self::FW_CSS_BASE;
+                $cache = 'public, max-age=3600';
+            } else {
+                $css = $this->fwPaletteCss($f);
+                $cache = $f === 'custom' ? 'no-cache' : 'public, max-age=3600';
+            }
 
-            return response($map[$f] ?? self::FW_CSS_BASE)
+            return response($css)
                 ->withHeader('Content-Type', 'text/css; charset=UTF-8')
-                ->withHeader('Cache-Control', 'public, max-age=3600');
+                ->withHeader('Cache-Control', $cache);
         }
 
         // Anciennes URLs numérotées : redirection vers la page guidée
@@ -145,6 +148,12 @@ trait PpdsHttpTrait
         // (/ppds-pages-admin, GET = formulaire, POST = enregistrement).
         if ($request->getAttribute('p') !== null) {
             return $this->pageShow($request);
+        }
+
+        if (str_contains($target, '/ppds-appearance')) {
+            return $request->getMethod() === 'POST'
+                ? $this->appearanceAdminSave($request)
+                : $this->appearanceAdminShow($request);
         }
 
         if (str_contains($target, '/ppds-pages-admin') || str_contains($target, '/ppds-site-settings')) {

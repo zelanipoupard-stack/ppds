@@ -13,6 +13,16 @@ use Psr\Http\Message\ServerRequestInterface;
 
 trait PpdsThemeTrait
 {
+    private const array PUBLIC_COLOR_DEFAULTS = [
+        'background' => '#f8fafc',
+        'card' => '#ffffff',
+        'text' => '#1f2937',
+        'primary' => '#1d4ed8',
+        'link' => '#1d4ed8',
+        'button' => '#1d4ed8',
+        'border' => '#dbe2ea',
+    ];
+
     /**
      * Changement de palette (POST depuis le menu, data-wt-post-url).
      */
@@ -34,23 +44,81 @@ trait PpdsThemeTrait
     }
 
     /**
-     * Palettes actives : sepia SEULE (choix utilisateur). Une préférence
-     * personnelle ou un réglage de site antérieur retombe automatiquement
-     * sur sepia.
-     *
      * @return array<string,string>
      */
     private function fwPalettes(): array
     {
         return [
             'sepia' => 'Sepia',
+            'light' => 'Clair',
+            'dark' => 'Sombre',
+            'custom' => 'Personnalisé',
         ];
+    }
+
+    private function publicPaletteSetting(): ?string
+    {
+        try {
+            $palette = $this->getPreference(self::PREF_PUBLIC_PALETTE, '');
+        } catch (\Throwable) {
+            return null;
+        }
+
+        return is_string($palette) && isset($this->fwPalettes()[$palette]) ? $palette : null;
+    }
+
+    private function publicPalette(): string
+    {
+        $palette = $this->publicPaletteSetting();
+
+        if ($palette !== null) {
+            return $palette;
+        }
+
+        try {
+            $palette = (string) Site::getPreference('FA_DEFAULT_PALETTE', self::FW_PALETTE_DEFAULT);
+        } catch (\Throwable) {
+            $palette = self::FW_PALETTE_DEFAULT;
+        }
+
+        return isset($this->fwPalettes()[$palette]) ? $palette : self::FW_PALETTE_DEFAULT;
+    }
+
+    private function publicColors(): array
+    {
+        try {
+            $stored = $this->getPreference(self::PREF_PUBLIC_COLORS, '');
+        } catch (\Throwable) {
+            $stored = '';
+        }
+
+        $decoded = is_string($stored) && $stored !== '' ? json_decode($stored, true) : [];
+        $colors = self::PUBLIC_COLOR_DEFAULTS;
+
+        if (is_array($decoded)) {
+            foreach ($colors as $key => $default) {
+                $value = $decoded[$key] ?? '';
+
+                if (is_string($value) && preg_match('/^#[0-9A-Fa-f]{6}$/', $value) === 1) {
+                    $colors[$key] = strtoupper($value);
+                }
+            }
+        }
+
+        return $colors;
     }
 
     private function fwPalette(): string
     {
+        $public = $this->publicPaletteSetting();
+
+        if ($public !== null) {
+            return $public;
+        }
+
         // Connecté : préférence personnelle.
-        $palette = Auth::user()->getPreference('fa-palette');
+        $user = Auth::user();
+        $palette = $user === null ? '' : $user->getPreference('fa-palette');
 
         // Sinon : choix fait plus tôt dans la session.
         if ($palette === '') {
@@ -60,10 +128,238 @@ trait PpdsThemeTrait
 
         // Sinon : réglage par défaut du site.
         if ($palette === '') {
-            $palette = (string) Site::getPreference('FA_DEFAULT_PALETTE', self::FW_PALETTE_DEFAULT);
+            try {
+                $palette = (string) Site::getPreference('FA_DEFAULT_PALETTE', self::FW_PALETTE_DEFAULT);
+            } catch (\Throwable) {
+                $palette = self::FW_PALETTE_DEFAULT;
+            }
         }
 
         return isset($this->fwPalettes()[$palette]) ? $palette : self::FW_PALETTE_DEFAULT;
+    }
+
+    private function fwPaletteCss(string $palette): string
+    {
+        if (!isset($this->fwPalettes()[$palette])) {
+            $palette = self::FW_PALETTE_DEFAULT;
+        }
+
+        if ($palette === 'sepia') {
+            return self::FW_CSS_SEPIA;
+        }
+
+        $css = '';
+
+        foreach ($this->fwPaletteVariables($palette) as $name => $value) {
+            $css .= '  ' . $name . ': ' . $value . ";\n";
+        }
+
+        return self::FW_CSS_SEPIA . "\n@media screen {\n:root {\n" . $css . "}\n}\n";
+    }
+
+    private function fwPaletteVariables(string $palette): array
+    {
+        $light = [
+            '--fa-bg' => '#f8fafc',
+            '--fa-fg' => '#1f2937',
+            '--fa-muted' => '#64748b',
+            '--fa-card' => '#ffffff',
+            '--fa-border' => '#dbe2ea',
+            '--fa-primary' => '#1d4ed8',
+            '--fa-accent' => '#2563eb',
+            '--fa-accent-lt' => '#60a5fa',
+            '--fa-link' => '#1d4ed8',
+            '--fa-link-hover' => '#1e3a8a',
+            '--fa-link-rgb' => '29, 78, 216',
+            '--fa-link-hover-rgb' => '30, 58, 138',
+            '--fa-header-bg' => '#ffffff',
+            '--fa-header-fg' => '#1f2937',
+            '--fa-header-fg-muted' => 'rgba(31, 41, 55, .65)',
+            '--fa-header-accent' => '#2563eb',
+            '--fa-table-head-bg' => '#eff6ff',
+            '--fa-table-stripe' => 'rgba(29, 78, 216, .04)',
+            '--fa-table-hover' => 'rgba(37, 99, 235, .10)',
+            '--fa-input-bg' => '#ffffff',
+            '--fa-input-border' => '#cbd5e1',
+            '--fa-focus-ring' => 'rgba(37, 99, 235, .35)',
+            '--fa-btn-bg' => '#1d4ed8',
+            '--fa-btn-fg' => '#ffffff',
+            '--fa-btn-hover-bg' => '#1e40af',
+            '--fa-sex-m' => '#60a5fa',
+            '--fa-sex-f' => '#f472b6',
+            '--fa-sex-u' => '#a3e635',
+            '--fa-sex-x' => '#fbbf24',
+            '--fa-sex-m-bg' => '#eff6ff',
+            '--fa-sex-f-bg' => '#fdf2f8',
+            '--fa-sex-u-bg' => '#f7fee7',
+            '--fa-sex-x-bg' => '#fffbeb',
+            '--fa-chart-line' => '#94a3b8',
+            '--fa-chart-box-bg' => '#ffffff',
+            '--fa-shadow' => '0 2px 10px rgba(31, 41, 55, .18)',
+        ];
+
+        $dark = array_merge($light, [
+            '--fa-bg' => '#111827',
+            '--fa-fg' => '#f3f4f6',
+            '--fa-muted' => '#9ca3af',
+            '--fa-card' => '#1f2937',
+            '--fa-border' => '#374151',
+            '--fa-primary' => '#93c5fd',
+            '--fa-accent' => '#60a5fa',
+            '--fa-accent-lt' => '#3b82f6',
+            '--fa-link' => '#93c5fd',
+            '--fa-link-hover' => '#dbeafe',
+            '--fa-link-rgb' => '147, 197, 253',
+            '--fa-link-hover-rgb' => '219, 234, 254',
+            '--fa-header-bg' => '#0b1220',
+            '--fa-header-fg' => '#f3f4f6',
+            '--fa-header-fg-muted' => 'rgba(243, 244, 246, .65)',
+            '--fa-header-accent' => '#60a5fa',
+            '--fa-table-head-bg' => '#273449',
+            '--fa-table-stripe' => 'rgba(147, 197, 253, .06)',
+            '--fa-table-hover' => 'rgba(96, 165, 250, .16)',
+            '--fa-input-bg' => '#111827',
+            '--fa-input-border' => '#4b5563',
+            '--fa-focus-ring' => 'rgba(96, 165, 250, .45)',
+            '--fa-btn-bg' => '#2563eb',
+            '--fa-btn-fg' => '#ffffff',
+            '--fa-btn-hover-bg' => '#1d4ed8',
+            '--fa-sex-m' => '#60a5fa',
+            '--fa-sex-f' => '#f9a8d4',
+            '--fa-sex-u' => '#bef264',
+            '--fa-sex-x' => '#fcd34d',
+            '--fa-sex-m-bg' => '#1e3a5f',
+            '--fa-sex-f-bg' => '#4c1d3a',
+            '--fa-sex-u-bg' => '#365314',
+            '--fa-sex-x-bg' => '#78350f',
+            '--fa-chart-line' => '#6b7280',
+            '--fa-chart-box-bg' => '#1f2937',
+            '--fa-shadow' => '0 2px 10px rgba(0, 0, 0, .35)',
+        ]);
+
+        if ($palette === 'sepia') {
+            return [];
+        }
+
+        if ($palette === 'dark') {
+            return $dark;
+        }
+
+        if ($palette === 'light') {
+            return $light;
+        }
+
+        $colors = $this->publicColors();
+        $base = $this->fwIsDark($colors['background']) ? $dark : $light;
+        $link_hover = $this->fwIsDark($colors['link'])
+            ? $this->fwShade($colors['link'], -20)
+            : $this->fwShade($colors['link'], 20);
+        $button_hover = $this->fwIsDark($colors['button'])
+            ? $this->fwShade($colors['button'], 20)
+            : $this->fwShade($colors['button'], -20);
+
+        return array_merge($base, [
+            '--fa-bg' => $colors['background'],
+            '--fa-fg' => $colors['text'],
+            '--fa-muted' => $this->fwIsDark($colors['text'])
+                ? $this->fwShade($colors['text'], -25)
+                : $this->fwShade($colors['text'], 30),
+            '--fa-card' => $colors['card'],
+            '--fa-border' => $colors['border'],
+            '--fa-primary' => $colors['primary'],
+            '--fa-accent' => $colors['primary'],
+            '--fa-accent-lt' => $this->fwShade($colors['primary'], 20),
+            '--fa-link' => $colors['link'],
+            '--fa-link-hover' => $link_hover,
+            '--fa-link-rgb' => $this->fwRgb($colors['link']),
+            '--fa-link-hover-rgb' => $this->fwRgb($link_hover),
+            '--fa-header-bg' => $colors['card'],
+            '--fa-header-fg' => $colors['text'],
+            '--fa-header-fg-muted' => $this->fwRgba($colors['text'], .65),
+            '--fa-header-accent' => $colors['primary'],
+            '--fa-table-head-bg' => $this->fwIsDark($colors['card'])
+                ? $this->fwShade($colors['card'], 8)
+                : $this->fwShade($colors['card'], -5),
+            '--fa-table-stripe' => $this->fwRgba($colors['primary'], .05),
+            '--fa-table-hover' => $this->fwRgba($colors['primary'], .12),
+            '--fa-input-bg' => $colors['card'],
+            '--fa-input-border' => $colors['border'],
+            '--fa-focus-ring' => $this->fwRgba($colors['primary'], .35),
+            '--fa-btn-bg' => $colors['button'],
+            '--fa-btn-fg' => $this->fwIsDark($colors['button']) ? '#ffffff' : '#1f2937',
+            '--fa-btn-hover-bg' => $button_hover,
+            '--fa-chart-line' => $colors['border'],
+            '--fa-chart-box-bg' => $colors['card'],
+            '--fa-shadow' => '0 2px 10px ' . $this->fwRgba($colors['text'], .18),
+        ]);
+    }
+
+    private function fwPreviewColors(string $palette): array
+    {
+        if ($palette === 'sepia') {
+            $colors = [
+                'background' => '#eee1c2',
+                'card' => '#f8f0d9',
+                'text' => '#3a2f24',
+                'primary' => '#5b4632',
+                'link' => '#8a4a1f',
+                'button' => '#5b4632',
+                'border' => '#d6c69f',
+            ];
+        } else {
+            $variables = $this->fwPaletteVariables($palette);
+            $colors = [
+                'background' => $variables['--fa-bg'],
+                'card' => $variables['--fa-card'],
+                'text' => $variables['--fa-fg'],
+                'primary' => $variables['--fa-primary'],
+                'link' => $variables['--fa-link'],
+                'button' => $variables['--fa-btn-bg'],
+                'border' => $variables['--fa-border'],
+            ];
+        }
+
+        $colors['buttonText'] = $this->fwIsDark($colors['button']) ? '#ffffff' : '#1f2937';
+
+        return $colors;
+    }
+
+    private function fwRgb(string $hex): string
+    {
+        $hex = ltrim($hex, '#');
+
+        return implode(', ', [
+            hexdec(substr($hex, 0, 2)),
+            hexdec(substr($hex, 2, 2)),
+            hexdec(substr($hex, 4, 2)),
+        ]);
+    }
+
+    private function fwRgba(string $hex, float $alpha): string
+    {
+        return 'rgba(' . $this->fwRgb($hex) . ', ' . number_format($alpha, 2, '.', '') . ')';
+    }
+
+    private function fwShade(string $hex, int $amount): string
+    {
+        $hex = ltrim($hex, '#');
+        $amount = max(-100, min(100, $amount));
+        $offset = (int) round(255 * $amount / 100);
+        $r = max(0, min(255, hexdec(substr($hex, 0, 2)) + $offset));
+        $g = max(0, min(255, hexdec(substr($hex, 2, 2)) + $offset));
+        $b = max(0, min(255, hexdec(substr($hex, 4, 2)) + $offset));
+
+        return sprintf('#%02x%02x%02x', $r, $g, $b);
+    }
+
+    private function fwIsDark(string $hex): bool
+    {
+        $hex = ltrim($hex, '#');
+        $r = hexdec(substr($hex, 0, 2));
+        $g = hexdec(substr($hex, 2, 2));
+        $b = hexdec(substr($hex, 4, 2));
+
+        return (0.299 * $r + 0.587 * $g + 0.114 * $b) < 128;
     }
 
     /* ---------------------------------------------------------------------

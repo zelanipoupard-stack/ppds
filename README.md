@@ -12,7 +12,7 @@ Depuis le dépôt GitHub, utilisez **Code → Download ZIP**, puis extrayez l’
 
 ## Fonctionnalités
 
-- **Thème intégré :** PPDS est aussi un thème webtrees, avec une palette Sepia ; aucun thème tiers n’est requis.
+- **Thème intégré :** PPDS est aussi un thème webtrees, avec plusieurs palettes pour le site public, réglables depuis l’administration PPDS ; aucun thème tiers n’est requis.
 - **Bandeau du site :** image téléversée depuis l’administration et affichée en tête des pages.
 - **Accueil enrichi :** carte de dispersion géographique, nuage de noms cliquable, marquage Sosa, fiche personnalisée du visiteur et éventail des ancêtres imprimable.
 - **Pages de lignée :** pages Ancêtres et Descendants imprimables, avec étoiles de branche et lignée Sosa colorée.
