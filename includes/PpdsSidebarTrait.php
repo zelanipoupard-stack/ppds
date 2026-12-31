@@ -90,9 +90,7 @@ trait PpdsSidebarTrait
      */
     public function hasSidebarContent(Individual $individual): bool
     {
-        // Le panneau doit aussi exister pour les individus hors lignée Sosa,
-        // afin d'afficher leur statut documentaire SOURCÉ / NON SOURCÉ.
-        return true;
+        return $individual->canShow() && $individual->canShowName();
     }
 
     /**
@@ -102,6 +100,10 @@ trait PpdsSidebarTrait
      */
     public function getSidebarContent(Individual $individual): string
     {
+        if (!$individual->canShow() || !$individual->canShowName()) {
+            return '';
+        }
+
         $tree = $individual->tree();
         $map  = $this->sosaNumbersOfRoot($tree);
         $html = '';

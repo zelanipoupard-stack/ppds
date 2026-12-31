@@ -1970,7 +1970,7 @@ HTML;
             '<div class="row mb-3">' .
             '<label class="col-form-label col-sm-4" for="ppds-accueil-html">Texte du mode « accueil »</label>' .
             '<div class="col-sm-8"><textarea class="form-control html-edit" id="ppds-accueil-html" name="accueil_html" rows="14" dir="ltr">' . e($accueil_html) . '</textarea>' .
-            '<div class="form-text">Utilisé uniquement quand « Contenu affiché » = Texte d’accueil. Jetons webtrees #totalIndividuals#… (filtrés par confidentialité) et jetons PPDS [[individus-arbre]], [[familles-arbre]], [[generations-racine]], [[bienvenue-nom]], [[courrier]], [[telephone]]… (sans filtre) pris en charge.</div>' .
+            '<div class="form-text">Utilisé uniquement quand « Contenu affiché » = Texte d’accueil. Jetons webtrees #totalIndividuals#… et jetons PPDS [[individus-arbre]], [[familles-arbre]], [[generations-racine]], [[bienvenue-nom]], [[courrier]], [[telephone]]… pris en charge, avec filtrage de confidentialité.</div>' .
             '<button type="submit" class="btn btn-outline-secondary btn-sm mt-1" name="accueil_reset" value="1">Revenir au texte par défaut</button>' .
             '<div class="form-text">Ce bouton enregistre le formulaire et remet le texte d’accueil à son état d’origine.</div></div></div>' .
             '<h5 class="mt-4">Carte de dispersion</h5>' .
@@ -2125,6 +2125,10 @@ HTML;
 
     public function getTabContent(Individual $individual): string
     {
+        if (!$individual->canShow() || !$individual->canShowName()) {
+            return '';
+        }
+
         $up   = $this->lineageUrl($individual, 'ancestors') ?? '#';
         $down = $this->lineageUrl($individual, 'descendants') ?? '#';
 

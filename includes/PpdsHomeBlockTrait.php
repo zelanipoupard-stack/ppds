@@ -157,9 +157,18 @@ trait PpdsHomeBlockTrait
      */
     private function unionHtml(array $families, Individual $person): string
     {
+        $families = array_values(array_filter(
+            $families,
+            static fn (Family $family): bool => $family->canShow() && $family->canShowName()
+        ));
+
+        if ($families === []) {
+            return '';
+        }
+
         $spouse = $families[0]->spouse($person);
 
-        $who = $spouse instanceof Individual
+        $who = $spouse instanceof Individual && $spouse->canShow() && $spouse->canShowName()
             ? $this->sourceIndicatorHtml($spouse) . $this->personName($spouse)
             : '<em>conjoint(e) inconnu(e)</em>';
 

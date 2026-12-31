@@ -107,6 +107,10 @@ trait PpdsLineageTrait
      */
     private function descendantsHtml(Individual $root, int $max_generations): string
     {
+        if (!$root->canShow() || !$root->canShowName()) {
+            return '';
+        }
+
         $html       = '';
         $sosa_line  = $this->sosaLineColors($root->tree());
         $line_color = static fn (Individual $p): string|null => $sosa_line[$p->xref()] ?? null;
@@ -116,10 +120,23 @@ trait PpdsLineageTrait
         $truncated  = false;
 
         for ($g = 1; $g <= $max_generations && $generation !== []; $g++) {
-            $next  = [];
+            $next = [];
+            $generation = array_filter(
+                $generation,
+                static fn ($person): bool => $person instanceof Individual && $person->canShow() && $person->canShowName()
+            );
+
+            if ($generation === []) {
+                continue;
+            }
+
             $html .= '<section class="ppds-gen"><h3>Génération ' . $g . '</h3><ol>';
 
             foreach ($generation as $person) {
+                if (!$person->canShow() || !$person->canShowName()) {
+                    continue;
+                }
+
                 if ($count++ >= self::LIGNEE_MAX_PEOPLE) {
                     $truncated = true;
                     break 2;
@@ -132,6 +149,10 @@ trait PpdsLineageTrait
                 $unions = [];
 
                 foreach ($person->spouseFamilies() as $family) {
+                    if (!$family->canShow() || !$family->canShowName()) {
+                        continue;
+                    }
+
                     $spouse = $family->spouse($person);
                     $key    = $spouse instanceof Individual ? $spouse->xref() : 'inconnu-' . $family->xref();
 
@@ -139,7 +160,7 @@ trait PpdsLineageTrait
                     $unions[$key]['families'][] = $family;
 
                     foreach ($family->children() as $child) {
-                        if ($child instanceof Individual) {
+                        if ($child instanceof Individual && $child->canShow() && $child->canShowName()) {
                             $unions[$key]['children'][$child->xref()] = $child;
                         }
                     }
@@ -191,6 +212,10 @@ trait PpdsLineageTrait
      */
     private function ancestorsHtml(Individual $root, int $max_generations): string
     {
+        if (!$root->canShow() || !$root->canShowName()) {
+            return '';
+        }
+
         $sosa = $this->sosaAncestors($root, $max_generations)['people'];
         ksort($sosa);
 
@@ -205,6 +230,10 @@ trait PpdsLineageTrait
         $first   = [];
 
         foreach ($sosa as $number => $person) {
+            if (!$person->canShow() || !$person->canShowName()) {
+                continue;
+            }
+
             $generation = strlen(decbin($number));
             $star       = $this->branchStar($sosa_line[$person->xref()] ?? null);
 
@@ -235,6 +264,10 @@ trait PpdsLineageTrait
                 $child = $sosa[intdiv($number, 2)];
 
                 foreach ($child->childFamilies() as $family) {
+                    if (!$family->canShow() || !$family->canShowName()) {
+                        continue;
+                    }
+
                     $html .= '<div class="ppds-union">' . $this->unionHtml([$family], $person) . '</div>';
                     break;
                 }

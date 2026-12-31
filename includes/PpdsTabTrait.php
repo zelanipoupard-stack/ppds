@@ -60,7 +60,7 @@ trait PpdsTabTrait
     public function hasTabContent(Individual $individual): bool
     {
         // L'onglet n'existe que pour les membres connectés.
-        if (!Auth::check()) {
+        if (!Auth::check() || !$individual->canShow() || !$individual->canShowName()) {
             return false;
         }
 

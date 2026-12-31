@@ -280,7 +280,7 @@ JS;
             $founder = $xref !== '' ? Registry::individualFactory()->make($xref, $tree) : null;
             $stats   = $founder instanceof Individual ? $this->branchStats($founder) : null;
 
-            $stats_popup = $stats === null ? '' : '<span class="ppds-popup">'
+            $stats_popup = $stats === null || $stats['individuals'] < 1 ? '' : '<span class="ppds-popup">'
                 . I18N::number($stats['generations']) . ' génération(s), '
                 . I18N::number($stats['individuals']) . ' individu(s), '
                 . I18N::number($stats['families']) . ' famille(s)</span>';
@@ -318,13 +318,16 @@ JS;
      * Statistiques d'une branche, calculées depuis l'ancêtre souche :
      * générations (la souche = génération 1), individus et familles.
      *
-     * Comptage complet, SANS filtre de confidentialité : les chiffres sont
-     * identiques pour tous (choix utilisateur v0.7.0).
+     * Comptage limité aux personnes et familles visibles pour l’utilisateur courant.
      *
      * @return array{generations:int, individuals:int, families:int}
      */
     private function branchStats(Individual $founder): array
     {
+        if (!$founder->canShow() || !$founder->canShowName()) {
+            return ['generations' => 0, 'individuals' => 0, 'families' => 0];
+        }
+
         $generations = 1;
         $individuals = 1;
         $families    = [];
@@ -336,11 +339,19 @@ JS;
             $next = [];
 
             foreach ($level as $person) {
+                if (!$person->canShow() || !$person->canShowName()) {
+                    continue;
+                }
+
                 foreach ($person->spouseFamilies() as $family) {
+                    if (!$family->canShow() || !$family->canShowName()) {
+                        continue;
+                    }
+
                     $families[$family->xref()] = true;
 
                     foreach ($family->children() as $child) {
-                        if (!$child instanceof Individual || isset($seen[$child->xref()])) {
+                        if (!$child instanceof Individual || !$child->canShow() || !$child->canShowName() || isset($seen[$child->xref()])) {
                             continue;
                         }
 

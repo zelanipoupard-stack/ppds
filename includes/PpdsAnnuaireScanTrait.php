@@ -179,9 +179,8 @@ trait PpdsAnnuaireScanTrait
      * définitivement « Maximum execution time of 30 seconds exceeded »
      * (Free, PHP 30 s).
      *
-     * Confidentialité : la page n'est accessible qu'aux visiteurs connectés,
-     * qui sur cet arbre voient toutes les fiches (convention du site) ;
-     * aucun contrôle canShow individuel n'est donc nécessaire ici.
+     * Confidentialité : les individus, familles et faits sont filtrés avec
+     * canShow()/canShowName() selon les droits de l’utilisateur courant.
      *
      * @param Tree                    $tree
      * @param array<string,bool>      $criteria

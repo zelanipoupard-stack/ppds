@@ -209,6 +209,100 @@ trait PpdsPersonTrait
         return '<span class="text-muted">Confidentiel</span>';
     }
 
+    private function ppdsPrivatizeFactGedcom(Fact $fact): string
+    {
+        $gedcom = "\n" . $fact->gedcom();
+        $tree = $fact->record()->tree();
+        $access_level = Auth::accessLevel($tree);
+
+        preg_match_all('/\n(\d) (\w+) @([^@\n]+)@/', $gedcom, $matches, PREG_SET_ORDER);
+
+        foreach ($matches as $match) {
+            $target = Registry::gedcomRecordFactory()->make($match[3], $tree);
+
+            if ($target !== null && $target->canShow($access_level)) {
+                continue;
+            }
+
+            $level = (int) $match[1];
+            $tag = preg_quote($match[2], '/');
+            $xref = preg_quote($match[3], '/');
+            $prefix = '/\n' . $level . ' ' . $tag . ' @' . $xref . '@';
+
+            if ($level >= 9) {
+                $pattern = $prefix . '/';
+            } else {
+                $pattern = $prefix . '(\n[' . ($level + 1) . '-9].*)*' . '/';
+            }
+
+            $gedcom = (string) preg_replace($pattern, '', $gedcom);
+        }
+
+        return $gedcom === '' ? '' : substr($gedcom, 1);
+    }
+
+    private function ppdsVisibleRecordGedcom(GedcomRecord $record): string
+    {
+        if (!$record->canShow() || !$record->canShowName()) {
+            return '';
+        }
+
+        return $record->privatizeGedcom(Auth::accessLevel($record->tree()));
+    }
+
+    private function ppdsVisibleRecords(Tree $tree, string $type): array
+    {
+        static $cache = [];
+
+        $access_level = Auth::accessLevel($tree);
+        $key = $type . '|' . $tree->id() . '|' . $access_level;
+
+        if (isset($cache[$key])) {
+            return $cache[$key];
+        }
+
+        if ($type === 'family') {
+            $table = 'families';
+            $file_column = 'f_file';
+            $id_column = 'f_id';
+        } elseif ($type === 'individual') {
+            $table = 'individuals';
+            $file_column = 'i_file';
+            $id_column = 'i_id';
+        } else {
+            throw new \InvalidArgumentException('Invalid record type');
+        }
+
+        $records = [];
+
+        foreach (DB::table($table)->where($file_column, '=', $tree->id())->pluck($id_column) as $xref) {
+            $record = $type === 'family'
+                ? Registry::familyFactory()->make((string) $xref, $tree)
+                : Registry::individualFactory()->make((string) $xref, $tree);
+
+            if ($record !== null && $record->canShow($access_level) && $record->canShowName($access_level)) {
+                $records[(string) $record->xref()] = $record;
+            }
+        }
+
+        return $cache[$key] = $records;
+    }
+
+    private function ppdsRecordHasSource(GedcomRecord $record): bool
+    {
+        if (!$record->canShow() || !$record->canShowName()) {
+            return false;
+        }
+
+        foreach ($record->facts() as $fact) {
+            if (preg_match('/^\d+ SOUR(?:\s|$)/m', $this->ppdsPrivatizeFactGedcom($fact)) === 1) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     private function escape(string $value): string
     {
         return htmlspecialchars($value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');

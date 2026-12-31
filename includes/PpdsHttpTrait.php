@@ -226,6 +226,7 @@ trait PpdsHttpTrait
         if (
             !$person instanceof Individual
             || !$person->canShow()
+            || !$person->canShowName()
             || !in_array($type, ['ancestors', 'descendants'], true)
         ) {
             throw new HttpNotFoundException('Cette page n’existe pas ou vous n’avez pas le droit de la voir.');

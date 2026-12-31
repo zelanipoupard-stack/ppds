@@ -158,12 +158,10 @@ trait PpdsPagesListTrait
         $html = str_replace('[[lien-fiche]]', $this->ficheUrl($tree) !== '' ? $this->ficheUrl($tree) : '#', $html);
         $html = str_replace('[[banniere]]', $this->bannerUrl(), $html);
 
-// Jetons statistiques PPDS : comptage SANS filtre de confidentialité
-        // (mêmes chiffres pour tous, visiteurs inclus), à la différence des
-        // jetons natifs webtrees #totalIndividuals# (filtrés).
+// Jetons statistiques PPDS : comptage limité aux enregistrements visibles.
         if (str_contains($html, '[[individus-arbre]]') || str_contains($html, '[[familles-arbre]]')) {
-            $html = str_replace('[[individus-arbre]]', (string) DB::table('individuals')->where('i_file', '=', $tree->id())->count(), $html);
-            $html = str_replace('[[familles-arbre]]', (string) DB::table('families')->where('f_file', '=', $tree->id())->count(), $html);
+            $html = str_replace('[[individus-arbre]]', (string) count($this->ppdsVisibleRecords($tree, 'individual')), $html);
+            $html = str_replace('[[familles-arbre]]', (string) count($this->ppdsVisibleRecords($tree, 'family')), $html);
         }
 
         $generations = 0;
