@@ -129,7 +129,7 @@ return new class extends MinimalTheme implements ModuleCustomInterface, ModuleBl
 
     private const string PPDS_MODULE_ROOT = __DIR__;
 
-    private const string VERSION = '1.1.14';
+    private const string VERSION = '1.0.0';
 
     private const int MAX_ANCESTORS = 10000;
 
