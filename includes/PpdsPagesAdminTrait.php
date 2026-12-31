@@ -19,7 +19,7 @@ trait PpdsPagesAdminTrait
 {
     /* ---------------------------------------------------------------------
      * PAGE « PPDS — Préférences » (Administration → Tous les modules)
-     * Présentation du module + lien vers l'administration des pages guidées.
+     * Présentation du module + liens vers les pages guidées et les réglages du site.
      * ------------------------------------------------------------------ */
 
     /**
@@ -48,6 +48,7 @@ trait PpdsPagesAdminTrait
         }
 
         $pages_admin_url = $this->ppdsUrl(self::ROUTE_PAGES_URL, ['tree' => $tree->name()]);
+        $settings_url = $this->ppdsUrl(self::PPDS_ROUTE_SETTINGS_URL, ['tree' => $tree->name()]);
 
         $this->layout = 'layouts/administration';
 
@@ -55,6 +56,7 @@ trait PpdsPagesAdminTrait
             'title'                  => $this->title(),
             'tree'                   => $tree,
             'pages_admin_url'        => $pages_admin_url,
+            'settings_url'           => $settings_url,
             'ppds_diag_script_name'  => (string) ($_SERVER['SCRIPT_NAME'] ?? '(non défini)'),
             'ppds_diag_base_path'    => $this->webtreesBasePath(),
             'ppds_diag_route'        => self::ROUTE_PAGES_URL,
@@ -155,7 +157,7 @@ trait PpdsPagesAdminTrait
     }
 
     /**
-     * Administration des pages guidées (admin seulement) : formulaire.
+     * Administration des pages guidées et des réglages du site (admin seulement).
      */
     private function pagesAdminShow(ServerRequestInterface $request): ResponseInterface
     {
@@ -169,12 +171,14 @@ trait PpdsPagesAdminTrait
             $tree = Registry::container()->get(\Fisharebest\Webtrees\Services\TreeService::class)->all()->first();
         }
 
+        $target = $request->getUri()->getPath() . ' ' . (string) ($request->getQueryParams()['route'] ?? '');
+        $settings_only = str_contains($target, '/ppds-site-settings');
+
         $pages = $this->pagesList();
         $next  = $pages === [] ? 1 : max(array_keys($pages)) + 1;
 
-        // Édition d'UNE page (?edit=N ou ?edit=new) ou vue d'ensemble
-        // (?edit absent : liste + Réglages du site).
-        $edit      = (string) ($request->getQueryParams()['edit'] ?? '');
+        // Édition d'UNE page (?edit=N ou ?edit=new) ou liste des pages.
+        $edit      = $settings_only ? '' : (string) ($request->getQueryParams()['edit'] ?? '');
         $edit_page = null;
 
         if ($edit === 'new') {
@@ -187,7 +191,9 @@ trait PpdsPagesAdminTrait
         }
 
         $list_url = $this->ppdsUrl(self::ROUTE_PAGES_URL, ['tree' => $tree->name()]);
-        $post_url = $list_url;
+        $post_url = $settings_only
+            ? $this->ppdsUrl(self::PPDS_ROUTE_SETTINGS_URL, ['tree' => $tree->name()])
+            : $list_url;
 
         // Erreur éventuelle capturée au boot du module (routes/vues non
         // enregistrées) : affichée bien visible à l'administrateur.
@@ -202,8 +208,10 @@ trait PpdsPagesAdminTrait
 
         $this->layout = 'layouts/administration';
 
-        return $this->viewResponse($this->name() . '::pages', [
-            'title'         => I18N::translate('Pages guidées') . ' — PPDS',
+        return $this->viewResponse($this->name() . '::' . ($settings_only ? 'settings' : 'pages'), [
+            'title'         => $settings_only
+                ? I18N::translate('Réglages du site') . ' — PPDS'
+                : I18N::translate('Pages guidées') . ' — PPDS',
             'tree'          => $tree,
             'pages'         => $pages,
             'edit'          => $edit,
@@ -221,7 +229,7 @@ trait PpdsPagesAdminTrait
     }
 
     /**
-     * Enregistrement des pages guidées (admin seulement).
+     * Enregistrement des pages guidées et des réglages du site (admin seulement).
      */
     private function pagesAdminSave(ServerRequestInterface $request): ResponseInterface
     {
@@ -426,8 +434,13 @@ trait PpdsPagesAdminTrait
           $this->setPreference(self::PREF_PAGE . $i . '_visibility', in_array($data['visibility'] ?? '', ['all', 'visitors', 'members', 'admin'], true) ? $data['visibility'] : 'all');
 		  }
 
-        // Retour : vers la page qui vient d'être éditée (?edit=N), ou vers
-        // la vue d'ensemble si l'enregistrement venait des réglages.
+        // Retour : vers la page qui vient d'être éditée (?edit=N), ou vers la liste des pages.
+        $target = $request->getUri()->getPath() . ' ' . (string) ($request->getQueryParams()['route'] ?? '');
+
+        if (str_contains($target, '/ppds-site-settings')) {
+            return redirect($this->ppdsUrl(self::PPDS_ROUTE_SETTINGS_URL, ['tree' => $tree->name()]));
+        }
+
         $edited = trim((string) ($body['edit'] ?? ''));
 
         return redirect($this->ppdsUrl(self::ROUTE_PAGES_URL, [

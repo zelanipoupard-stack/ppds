@@ -1,0 +1,72 @@
+<?php
+use Fisharebest\Webtrees\I18N;
+?>
+<h2><?= e($title) ?></h2>
+<p class="small text-muted">Configurez le mail de contact et les éléments affichés par PPDS.</p>
+
+<form method="post" action="<?= e($post_url) ?>" enctype="multipart/form-data" class="ppds-pages-admin">
+  <?= csrf_field() ?>
+
+  <fieldset class="card card-body mb-4 border-secondary">
+    <legend class="h6 text-secondary">Réglages du site</legend>
+    <div class="row mb-2">
+      <label class="col-sm-3 col-form-label">Mail de contact</label>
+      <div class="col-sm-9"><input type="email" class="form-control" name="contact_email" value="<?= e($contact_email) ?>">
+        <small class="text-muted">Utilisé par « par mail » de l'accueil et « Demander un accès membre ». Vide = aucun lien.</small></div>
+    </div>
+    <div class="row mb-2">
+      <label class="col-sm-3 col-form-label">Pied de page : lien Statistiques (URL)</label>
+      <div class="col-sm-9"><input class="form-control" name="stats_url" value="<?= e($stats_url) ?>">
+        <small class="text-muted">Vide = pas de lien Statistiques au pied de page.</small></div>
+    </div>
+    <div class="row mb-2">
+      <label class="col-sm-3 col-form-label">Pied de page : libellé du lien</label>
+      <div class="col-sm-9"><input class="form-control" name="stats_label" value="<?= e($stats_label) ?>"></div>
+    </div>
+    <div class="row mb-2">
+      <label class="col-sm-3 col-form-label">Bandeau (image)</label>
+      <div class="col-sm-9">
+        <?php if ($banner_url !== '') : ?>
+          <div class="mb-2"><img src="<?= e($banner_url) ?>" alt="Bandeau actuel" style="max-width:100%;max-height:120px;border:1px solid #ccc;"></div>
+          <div class="form-check mb-2">
+            <input class="form-check-input" type="checkbox" name="banner_delete" id="ppds-banner-delete" value="1">
+            <label class="form-check-label" for="ppds-banner-delete">Supprimer le bandeau actuel</label>
+          </div>
+        <?php endif; ?>
+        <input type="file" class="form-control" name="ppds_banner_file" accept="image/jpeg,image/png,image/gif,image/webp">
+        <small class="text-muted">Image jpeg, png, gif ou webp téléversée depuis votre ordinateur. Son URL est disponible dans le « CSS du site » via le jeton <code>[[banniere]]</code>.</small>
+      </div>
+    </div>
+    <div class="row mb-2">
+      <label class="col-sm-3 col-form-label">Favicon (onglet du navigateur)</label>
+      <div class="col-sm-9">
+        <?php if ($favicon_url !== '') : ?>
+          <div class="mb-2"><img src="<?= e($favicon_url) ?>" alt="Favicon actuel" style="width:32px;height:32px;border:1px solid #ccc;"></div>
+          <div class="form-check mb-2">
+            <input class="form-check-input" type="checkbox" name="favicon_delete" id="ppds-favicon-delete" value="1">
+            <label class="form-check-label" for="ppds-favicon-delete">Supprimer le favicon actuel</label>
+          </div>
+        <?php endif; ?>
+        <input type="file" class="form-control" name="ppds_favicon_file" accept=".ico,image/x-icon,image/vnd.microsoft.icon,image/png,image/gif,image/jpeg">
+        <small class="text-muted">Fichier ico, png, gif ou jpeg (5 Mo maximum, carré, 32×32 ou 64×64 recommandé). Il remplace le favicon webtrees sur toutes les pages du site.</small>
+      </div>
+    </div>
+    <div class="row mb-2">
+      <label class="col-sm-3 col-form-label">Musique d'accueil (mp3)</label>
+      <div class="col-sm-9">
+        <?php if ($mp3_url !== '') : ?>
+          <div class="mb-2"><audio controls src="<?= e($mp3_url) ?>"></audio></div>
+          <div class="form-check mb-2">
+            <input class="form-check-input" type="checkbox" name="mp3_delete" id="ppds-mp3-delete" value="1">
+            <label class="form-check-label" for="ppds-mp3-delete">Supprimer la musique actuelle</label>
+          </div>
+        <?php endif; ?>
+        <input type="file" class="form-control" name="ppds_mp3_file" accept=".mp3,audio/mpeg">
+        <small class="text-muted">Fichier mp3, joué UNE SEULE FOIS au premier clic du visiteur (volume 50%). Chaque visiteur ne l'entend qu'une fois (mémoire du navigateur) ; téléverser un nouveau fichier le rejouera pour tous.</small>
+      </div>
+    </div>
+  </fieldset>
+
+  <button type="submit" class="btn btn-primary">Enregistrer</button>
+  <a class="btn btn-outline-secondary" href="<?= e($list_url) ?>">← Pages guidées</a>
+</form>

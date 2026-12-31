@@ -147,7 +147,7 @@ trait PpdsHttpTrait
             return $this->pageShow($request);
         }
 
-        if (str_contains($target, '/ppds-pages-admin')) {
+        if (str_contains($target, '/ppds-pages-admin') || str_contains($target, '/ppds-site-settings')) {
             return $request->getMethod() === 'POST'
                 ? $this->pagesAdminSave($request)
                 : $this->pagesAdminShow($request);

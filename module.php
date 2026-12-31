@@ -161,6 +161,9 @@ return new class extends MinimalTheme implements ModuleCustomInterface, ModuleBl
     private const string ROUTE_PAGES_NAME = 'ppds-pages-admin';
     private const string ROUTE_PAGES_POST_NAME = 'ppds-pages-admin-post';
     private const string ROUTE_PAGES_URL  = '/tree/{tree}/ppds-pages-admin';
+    private const string PPDS_ROUTE_SETTINGS_NAME = 'ppds-site-settings';
+    private const string PPDS_ROUTE_SETTINGS_POST_NAME = 'ppds-site-settings-post';
+    private const string PPDS_ROUTE_SETTINGS_URL  = '/tree/{tree}/ppds-site-settings';
 
     /**
      * Préfixe des préférences des pages guidées : ppds_page_{i}_menu/_title/
@@ -332,6 +335,8 @@ return new class extends MinimalTheme implements ModuleCustomInterface, ModuleBl
             'route page guidée' => fn (): bool => $routes->get(self::ROUTE_PAGE_NAME, self::ROUTE_PAGE_URL, $this) !== null,
             'route administration pages' => fn (): bool => $routes->get(self::ROUTE_PAGES_NAME, self::ROUTE_PAGES_URL, $this) !== null,
             'route administration pages (POST)' => fn (): bool => $routes->post(self::ROUTE_PAGES_POST_NAME, self::ROUTE_PAGES_URL, $this) !== null,
+            'route réglages du site' => fn (): bool => $routes->get(self::PPDS_ROUTE_SETTINGS_NAME, self::PPDS_ROUTE_SETTINGS_URL, $this) !== null,
+            'route réglages du site (POST)' => fn (): bool => $routes->post(self::PPDS_ROUTE_SETTINGS_POST_NAME, self::PPDS_ROUTE_SETTINGS_URL, $this) !== null,
         ];
 
         $errors = isset($namespace_error) ? [$namespace_error] : [];
