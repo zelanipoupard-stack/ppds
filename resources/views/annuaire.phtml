@@ -113,7 +113,7 @@ $annuaire_edit_form = static function (array $c, string $mode): string {
             <?php endif ?>
             <?php if ($mode === 'missing') : ?>
                 <th><?= I18N::translate('Personne à relancer') ?></th>
-                <th><?= I18N::translate('Âge approché') ?></th>
+                <th><?= I18N::translate('Âge approché / Date de naissance') ?></th>
             <?php endif ?>
         </tr>
     </thead>
@@ -123,6 +123,9 @@ $annuaire_edit_form = static function (array $c, string $mode): string {
                 <tr>
                     <td class="wt-annuaire-nom">
                         <a href="<?= e($c['url']) ?>"><?= $c['name'] /* HTML webtrees (spans NAME/SURN) */ ?></a>
+                        <?php if ($c['birth_date'] !== '') : ?>
+                            <div class="small text-muted"><?= I18N::translate('Naissance') ?> : <?= e($c['birth_date']) ?></div>
+                        <?php endif ?>
                         <?= $annuaire_edit_form($c, $mode) ?>
                     </td>
                     <td><?= $c['phone'] !== '' ? $c['phone'] : '—' ?></td>
@@ -135,12 +138,18 @@ $annuaire_edit_form = static function (array $c, string $mode): string {
                 <tr>
                     <td class="wt-annuaire-nom">
                         <a href="<?= e($a['url']) ?>"><?= $a['name'] ?></a>
+                        <?php if ($a['birth_date'] !== '') : ?>
+                            <div class="small text-muted"><?= I18N::translate('Naissance') ?> : <?= e($a['birth_date']) ?></div>
+                        <?php endif ?>
                     </td>
                     <td><?= $a['phone'] !== '' ? $a['phone'] : '—' ?></td>
                     <td><?= $a['email'] !== '' ? $a['email'] : '—' ?></td>
                     <td><?= $a['addr'] !== '' ? $a['addr'] : '—' ?></td>
                     <td class="wt-annuaire-couple">
                         <div class="wt-annuaire-conjoint"><a href="<?= e($b['url']) ?>"><?= $b['name'] ?></a></div>
+                        <?php if ($b['birth_date'] !== '') : ?>
+                            <div class="small text-muted"><?= I18N::translate('Naissance') ?> : <?= e($b['birth_date']) ?></div>
+                        <?php endif ?>
                         <div class="small"><?= $b['phone'] !== '' ? '📞 ' . $b['phone'] : '' ?></div>
                         <div class="small"><?= $b['email'] !== '' ? '✉️ ' . $b['email'] : '' ?></div>
                         <div class="small"><?= $b['addr'] !== '' ? $b['addr'] : '' ?></div>
@@ -155,7 +164,12 @@ $annuaire_edit_form = static function (array $c, string $mode): string {
                         <div class="small text-muted"><?= e($c['xref']) ?></div>
                         <?= $annuaire_edit_form($c, $mode) ?>
                     </td>
-                    <td><?= $c['age'] >= 0 ? e((string) $c['age']) . ' ans' : '—' ?></td>
+                    <td>
+                        <?= $c['age'] >= 0 ? e((string) $c['age']) . ' ans' : '—' ?>
+                        <?php if ($c['birth_date'] !== '') : ?>
+                            <span class="text-muted">— <?= e($c['birth_date']) ?></span>
+                        <?php endif ?>
+                    </td>
                 </tr>
             <?php endforeach ?>
         <?php endif ?>

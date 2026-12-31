@@ -245,6 +245,8 @@ trait PpdsAnnuaireContactTrait
                 continue;
             }
 
+            $birth_date = $person->getBirthDate();
+
             $contact_info = $this->annuaireContactFromGedcom($visible_gedcom);
 
             $addr_parts = $this->annuaireAddressParts($contact_info['addr_block']);
@@ -262,6 +264,7 @@ trait PpdsAnnuaireContactTrait
                 'name'  => $nm['full'] !== '' ? $nm['full'] : e($xref),
                 'url'   => $individual_url . rawurlencode($xref),
                 'age'   => $status['age'],
+                'birth_date' => $birth_date->isOK() ? strip_tags($birth_date->display()) : '',
                 'phone' => e($contact['phone']),
                 'email' => $contact['email'] !== ''
                     ? '<a href="mailto:' . e($contact['email']) . '">' . e($contact['email']) . '</a>'
