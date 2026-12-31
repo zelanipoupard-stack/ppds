@@ -343,9 +343,9 @@ trait PpdsSosaTrait
      *
      * @return array<string,Individual>
      */
-    private function descendants(Individual $root, int $maximum, int|null $access_level = null): array
+    private function descendants(Individual $root, int $maximum): array
     {
-        if (!$root->canShow($access_level) || !$root->canShowName($access_level)) {
+        if (!$root->canShow() || !$root->canShowName()) {
             return [];
         }
 
@@ -357,13 +357,13 @@ trait PpdsSosaTrait
             /** @var Individual $person */
             $person = array_shift($queue);
 
-            foreach ($person->spouseFamilies($access_level) as $family) {
-                if (!$family->canShow($access_level) || !$family->canShowName($access_level)) {
+            foreach ($person->spouseFamilies() as $family) {
+                if (!$family->canShow() || !$family->canShowName()) {
                     continue;
                 }
 
-                foreach ($family->children($access_level) as $child) {
-                    if (!$child instanceof Individual || !$child->canShow($access_level) || !$child->canShowName($access_level)) {
+                foreach ($family->children() as $child) {
+                    if (!$child instanceof Individual || !$child->canShow() || !$child->canShowName()) {
                         continue;
                     }
 

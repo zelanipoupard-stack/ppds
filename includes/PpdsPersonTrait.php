@@ -147,48 +147,21 @@ trait PpdsPersonTrait
     /**
      * Nom en texte brut (légende) ; « Confidentiel » pour les vivants masqués.
      */
-    private function displayName(Individual $person, int|null $access_level = null): string
+    private function displayName(Individual $person): string
     {
-        if ($access_level !== null) {
-            return $this->ppdsRawFullName($person, $access_level);
-        }
-
         return $person->canShowName() ? strip_tags($person->fullName()) : 'Confidentiel';
     }
 
     /**
      * Nom avec lien vers la fiche, réservé aux visiteurs connectés.
      */
-    private function displayLinkedName(Individual $person, int|null $access_level = null): string
+    private function displayLinkedName(Individual $person): string
     {
-        if ($access_level !== null) {
-            return $this->ppdsRawFullName($person, $access_level, true);
-        }
-
-        if (Auth::check() && $person->canShowName()) {
+        if ($person->canShowName()) {
             return $person->fullName();
         }
 
         return '<span class="text-muted">Confidentiel</span>';
-    }
-
-    private function ppdsRawFullName(Individual $person, int $access_level, bool $html = false): string
-    {
-        foreach ($person->facts(['NAME'], false, $access_level, true) as $fact) {
-            if (preg_match('/^1 NAME\s+(.+?)(?=\n[2-9]|\z)/ms', $fact->gedcom(), $match) !== 1) {
-                continue;
-            }
-
-            $name = str_replace('/', '', trim($match[1]));
-
-            if ($name === '') {
-                continue;
-            }
-
-            return $html ? '<bdi>' . e($name) . '</bdi>' : $name;
-        }
-
-        return 'Confidentiel';
     }
 
     private function ppdsPrivatizeFactGedcom(Fact $fact): string
@@ -223,15 +196,13 @@ trait PpdsPersonTrait
         return $gedcom === '' ? '' : substr($gedcom, 1);
     }
 
-    private function ppdsVisibleRecordGedcom(GedcomRecord $record, int|null $access_level = null): string
+    private function ppdsVisibleRecordGedcom(GedcomRecord $record): string
     {
-        $access_level ??= Auth::accessLevel($record->tree());
-
-        if (!$record->canShow($access_level) || !$record->canShowName($access_level)) {
+        if (!$record->canShow() || !$record->canShowName()) {
             return '';
         }
 
-        return $record->privatizeGedcom($access_level);
+        return $record->privatizeGedcom(Auth::accessLevel($record->tree()));
     }
 
     private function ppdsVisibleRecords(Tree $tree, string $type, int|null $access_level = null): array
