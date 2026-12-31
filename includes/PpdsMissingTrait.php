@@ -1,0 +1,480 @@
+<?php
+
+declare(strict_types=1);
+
+use Fisharebest\Webtrees\Auth;
+use Fisharebest\Webtrees\DB;
+use Fisharebest\Webtrees\FlashMessages;
+use Fisharebest\Webtrees\Fact;
+use Fisharebest\Webtrees\Family;
+use Fisharebest\Webtrees\GedcomRecord;
+use Fisharebest\Webtrees\I18N;
+use Fisharebest\Webtrees\Menu;
+use Fisharebest\Webtrees\View;
+use Fisharebest\Webtrees\Http\Exceptions\HttpAccessDeniedException;
+use Fisharebest\Webtrees\Http\Exceptions\HttpNotFoundException;
+use Fisharebest\Webtrees\Http\RequestHandlers\LoginPage;
+use Fisharebest\Webtrees\Http\RequestHandlers\IndividualPage;
+use Fisharebest\ExtCalendar\GregorianCalendar;
+use Fisharebest\Webtrees\Individual;
+use Fisharebest\Webtrees\Media;
+use Fisharebest\Webtrees\Module\AbstractModule;
+use Fisharebest\Webtrees\Module\AncestorsChartModule;
+use Fisharebest\Webtrees\Module\DescendantsChartModule;
+use Fisharebest\Webtrees\Module\FamilyListModule;
+use Fisharebest\Webtrees\Module\IndividualListModule;
+use Fisharebest\Webtrees\Module\ModuleBlockInterface;
+use Fisharebest\Webtrees\Module\ModuleBlockTrait;
+use Fisharebest\Webtrees\Module\ModuleConfigInterface;
+use Fisharebest\Webtrees\Module\ModuleConfigTrait;
+use Fisharebest\Webtrees\Module\ModuleCustomInterface;
+use Fisharebest\Webtrees\Module\ModuleCustomTrait;
+use Fisharebest\Webtrees\Module\ModuleFooterInterface;
+use Fisharebest\Webtrees\Module\ModuleThemeInterface;
+use Fisharebest\Webtrees\Module\ModuleFooterTrait;
+use Fisharebest\Webtrees\Module\ModuleGlobalInterface;
+use Fisharebest\Webtrees\Module\ModuleGlobalTrait;
+use Fisharebest\Webtrees\Module\ModuleMenuInterface;
+use Fisharebest\Webtrees\Module\ModuleMenuTrait;
+use Fisharebest\Webtrees\Module\ModuleSidebarInterface;
+use Fisharebest\Webtrees\Module\ModuleTabInterface;
+use Fisharebest\Webtrees\Module\ModuleTabTrait;
+use Fisharebest\Webtrees\Module\MinimalTheme;
+use Fisharebest\Webtrees\Session;
+use Fisharebest\Webtrees\Site;
+use Fisharebest\Webtrees\PlaceLocation;
+use Fisharebest\Webtrees\Registry;
+use Fisharebest\Webtrees\Statistics;
+use Fisharebest\Webtrees\Services\ModuleService;
+use Fisharebest\Webtrees\Tree;
+use Fisharebest\Webtrees\Validator;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Str;
+use Psr\Http\Message\ResponseInterface;
+use Psr\Http\Message\UploadedFileInterface;
+use Psr\Http\Message\ServerRequestInterface;
+use Psr\Http\Server\RequestHandlerInterface;
+
+trait PpdsMissingTrait
+{
+    /**
+     * Page « Renseignements manquants » (accès direct, menu).
+     */
+    public function getMissingAction(ServerRequestInterface $request): ResponseInterface
+    {
+        return $this->missingPage($request, (array) $request->getQueryParams());
+    }
+
+    /**
+     * Page « Renseignements manquants » (soumission du formulaire de filtres).
+     * Le formulaire est en POST : la query de l'action (route=...) est conservée,
+     * et le jeton CSRF de webtrees est requis.
+     */
+    public function postMissingAction(ServerRequestInterface $request): ResponseInterface
+    {
+        return $this->missingPage($request, (array) $request->getParsedBody());
+    }
+
+    /**
+     * Construction de la page (commune GET/POST).
+     *
+     * @param array<string,mixed> $params
+     */
+    private function missingPage(ServerRequestInterface $request, array $params): ResponseInterface
+    {
+        if (!Auth::check()) {
+            $tree = $request->getAttribute('tree');
+
+            return redirect($this->ppdsUrl($tree instanceof Tree ? '/login/' . $tree->name() : '/login'));
+        }
+
+        $tree = $request->getAttribute('tree');
+
+        if (!$tree instanceof Tree) {
+            $tree = Registry::container()->get(\Fisharebest\Webtrees\Services\TreeService::class)->all()->first();
+        }
+
+        // NB : ne pas écraser $params par getQueryParams() — c'est lui qui
+        // contient les critères (GET : query ; POST : corps du formulaire).
+
+        $criteria = $this->requestedCriteria($params);
+
+        // Portée : tous les individus, ancêtres Sosa de la racine, ou les autres.
+        $requested_scope = (string) ($params['scope'] ?? 'all');
+        $scope           = in_array($requested_scope, ['all', 'sosa', 'other'], true) ? $requested_scope : 'all';
+
+        // Option : afficher aussi les individus sans aucun manque.
+        $show_all = ($params['show_all'] ?? '') === '1';
+
+        $sosa_xrefs = null;
+
+        if ($scope === 'sosa' || $scope === 'other') {
+            $sosa_xrefs = $this->sosaXrefs($tree);
+        }
+
+        [$rows, $counts, $total_individuals] = $this->scanTree($tree, $criteria, $sosa_xrefs, $scope, $show_all);
+
+        $this->layout = 'layouts/default';
+
+        return $this->viewResponse($this->name() . '::missing', [
+            'title'             => I18N::translate('Renseignements manquants'),
+            'tree'              => $tree,
+            'module'            => $this->name(),
+            'action'            => self::ACTION,
+            // Le formulaire est en POST : l'URL courante (avec route=...) est
+            // conservée telle quelle, la query n'est pas remplacée.
+            'form_action'       => (string) $request->getUri(),
+            'criteria'          => $criteria,
+            'criteria_labels'   => $this->criteriaLabels(),
+            'media_labels'      => $this->factMediaLabels(),
+            'scope'             => $scope,
+            'show_all'          => $show_all,
+            'rows'              => $rows,
+            'counts'            => $counts,
+            'total_individuals' => $total_individuals,
+        ]);
+    }
+
+    /* ---------------------------------------------------------------------
+     * BLOC
+     * ------------------------------------------------------------------ */
+
+    /* ---------------------------------------------------------------------
+     * REPÉRAGE DES INDIVIDUS DOCUMENTÉS
+     * ------------------------------------------------------------------ */
+
+    /**
+     * Vrai si le GEDCOM de l'individu contient au moins une citation SOUR.
+     * Le GEDCOM complet de l'individu comprend les citations directement
+     * rattachées à la personne ainsi que celles de ses faits/événements.
+     * Les notes et médias seuls ne sont volontairement pas considérés
+     * comme des sources.
+     */
+    private function hasSourceCitation(Individual $individual): bool
+    {
+        // Citations de l'individu et de ses faits/événements personnels.
+        if (preg_match('/^\d+ SOUR(?:\s|$)/m', $individual->gedcom()) === 1) {
+            return true;
+        }
+
+        // Les mariages sont portés par les fiches FAM dans GEDCOM : on
+        // vérifie donc aussi les familles où cet individu est conjoint.
+        foreach ($individual->spouseFamilies() as $family) {
+            if (preg_match('/^\d+ SOUR(?:\s|$)/m', $family->gedcom()) === 1) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /** Petit indicateur placé immédiatement devant le nom de l'individu. */
+    private function sourceIndicatorHtml(Individual $individual): string
+    {
+        if ($this->hasSourceCitation($individual)) {
+            return '<span class="ppds-source-indicator ppds-source-indicator-yes" title="Individu sourcé : au moins une citation de source est présente" aria-label="Individu sourcé">●</span>';
+        }
+
+        return '<span class="ppds-source-indicator ppds-source-indicator-no" title="Individu non sourcé : aucune citation de source détectée" aria-label="Individu non sourcé">○</span>';
+    }
+
+    /** Badge documentaire réutilisable dans les panneaux PPDS. */
+    private function sourceStatusHtml(Individual $individual): string
+    {
+        if ($this->hasSourceCitation($individual)) {
+            return '<span class="ppds-source-badge ppds-source-yes" style="display:inline-block;padding:3px 8px;border-radius:12px;font-size:11px;font-weight:bold;color:#176b35;background:#e5f4e9;border:1px solid #9acdaa;" title="Au moins une citation de source est présente dans le GEDCOM">✓ SOURCÉ</span>';
+        }
+
+        return '<span class="ppds-source-badge ppds-source-no" style="display:inline-block;padding:3px 8px;border-radius:12px;font-size:11px;font-weight:bold;color:#766b5f;background:#f3eee7;border:1px solid #d8cbb9;" title="Aucune citation de source détectée dans le GEDCOM">○ NON SOURCÉ</span>';
+    }
+
+    /**
+     * Date complète de la naissance (ou du décès) la plus récente visible
+     * de l'arbre. Recherche dans la table des dates, sans lire tous les individus.
+     */
+    private function latestEventDate(Tree $tree, string $tag): string
+    {
+        // Confidentialité : pour un visiteur, webtrees masque les personnes
+        // vivantes ; la dernière date « visible » ne serait pas la vraie dernière
+        // et ne correspondrait pas au nom affiché. Aucune date n'est donc envoyée
+        // aux visiteurs.
+        if (!Auth::check()) {
+            return '';
+        }
+
+        $candidates = DB::table('dates')
+            ->where('d_file', '=', $tree->id())
+            ->where('d_fact', '=', $tag)
+            ->orderBy('d_julianday2', 'desc')
+            ->limit(60)
+            ->pluck('d_gid');
+
+        $checked = [];
+
+        foreach ($candidates as $xref) {
+            $xref = (string) $xref;
+
+            if (isset($checked[$xref])) {
+                continue;
+            }
+
+            $checked[$xref] = true;
+            $person         = Registry::individualFactory()->make($xref, $tree);
+
+            if (!$person instanceof Individual || !$person->canShow() || !$person->canShowName()) {
+                continue;
+            }
+
+            foreach ($person->facts([$tag]) as $fact) {
+                if ($fact->canShow() && $fact->date()->isOK()) {
+                    return $fact->date()->display();
+                }
+            }
+        }
+
+        return '';
+    }
+
+    /**
+     * Carte « record vivant » : la personne la plus âgée encore vivante du sexe donné.
+     *
+     * Le nom, l'âge et le lien ne sont calculés ni envoyés qu'aux membres connectés ;
+     * un visiteur ne reçoit que le titre et le message de confidentialité.
+     * Contenu seul : la boîte (fond, liseré) est fournie par la cellule .rec-f / .rec-m.
+     */
+    private function livingRecord(Tree $tree, string $sex): string
+    {
+        $title = $sex === 'F' ? '👩 La doyenne vivante' : '👴 Record masculin vivant';
+
+        $confidential = '<div class="rec-titre">' . $title . '</div>'
+            . '<strong>Cette information est confidentielle et ne peut pas être affichée.</strong>';
+
+        if (!Auth::check()) {
+            return $confidential;
+        }
+
+        $today  = (new GregorianCalendar())->ymdToJd((int) date('Y'), (int) date('n'), (int) date('j'));
+        $cutoff = (int) floor($today - self::MAX_LIVING_AGE * 365.25);
+
+        // Naissances les plus anciennes d'abord, parmi les personnes nées depuis
+        // moins de MAX_LIVING_AGE ans ; la première sans décès enregistré est la
+        // plus âgée. Décès lu dans le GEDCOM brut (insensible à la vie privée).
+        for ($offset = 0; $offset < 5000; $offset += 500) {
+            $rows = DB::table('dates')
+                ->join('individuals', static function ($join): void {
+                    $join->on('d_gid', '=', 'i_id')->on('d_file', '=', 'i_file');
+                })
+                ->where('d_file', '=', $tree->id())
+                ->where('d_fact', '=', 'BIRT')
+                ->where('i_sex', '=', $sex)
+                ->where('d_julianday1', '>=', $cutoff)
+                ->where('d_julianday1', '>', 0)
+                ->orderBy('d_julianday1')
+                ->offset($offset)
+                ->limit(500)
+                ->select(['i_id AS xref', 'i_gedcom AS gedcom', 'd_julianday1 AS jd'])
+                ->get();
+
+            if ($rows->isEmpty()) {
+                return '';
+            }
+
+            foreach ($rows as $row) {
+                if (str_contains("\n" . $row->gedcom, "\n1 DEAT")) {
+                    continue;
+                }
+
+                $person = Registry::individualFactory()->make((string) $row->xref, $tree, (string) $row->gedcom);
+
+                if (!$person instanceof Individual || !$person->canShowName()) {
+                    return $confidential;
+                }
+
+                $age = (int) floor(($today - (int) $row->jd) / 365.25);
+
+                return '<div class="rec-age">' . $age . ' ans</div>'
+                    . '<div class="rec-titre">' . $title . '</div>'
+                    . '<strong><a href="' . e($person->url()) . '">' . $person->fullName() . '</a></strong>';
+            }
+        }
+
+        return '';
+    }
+
+    /**
+     * Média (acte, photo) rattaché à la naissance la plus ancienne visible de l'arbre.
+     */
+    private function birthMediaHtml(Tree $tree): string
+    {
+        $candidates = DB::table('dates')
+            ->where('d_file', '=', $tree->id())
+            ->where('d_fact', '=', 'BIRT')
+            ->where('d_julianday1', '>', 0)
+            ->orderBy('d_julianday1')
+            ->limit(60)
+            ->pluck('d_gid');
+
+        $checked = [];
+
+        foreach ($candidates as $xref) {
+            $xref = (string) $xref;
+
+            if (isset($checked[$xref])) {
+                continue;
+            }
+
+            $checked[$xref] = true;
+            $person         = Registry::individualFactory()->make($xref, $tree);
+
+            if (!$person instanceof Individual || !$person->canShow() || !$person->canShowName()) {
+                continue;
+            }
+
+            // La naissance la plus ancienne visible : on s'arrête sur elle.
+            foreach ($person->facts(['BIRT']) as $fact) {
+                if (!$fact->canShow()) {
+                    continue;
+                }
+
+                preg_match_all('/(?:^|\n)2 OBJE @([^@\n]+)@/', "\n" . $fact->gedcom(), $matches);
+
+                foreach ($matches[1] ?? [] as $media_xref) {
+                    $media = Registry::mediaFactory()->make($media_xref, $tree);
+
+                    if (!$media instanceof Media || !$media->canShow()) {
+                        continue;
+                    }
+
+                    $file = method_exists($media, 'firstImageFile') ? $media->firstImageFile() : null;
+
+                    if ($file === null) {
+                        foreach ($media->mediaFiles() as $candidate) {
+                            if (!method_exists($candidate, 'isImage') || $candidate->isImage()) {
+                                $file = $candidate;
+                                break;
+                            }
+                        }
+                    }
+
+                    if ($file === null) {
+                        continue;
+                    }
+
+                    $title = trim((string) preg_replace('/\s+/', ' ', strip_tags($media->fullName())));
+
+                    return '<a href="' . e($media->url()) . '" target="_blank" rel="noopener"'
+                        . ' title="Voir le média sur la fiche de ' . e(strip_tags($person->fullName())) . '">'
+                        . '<img src="' . e($file->imageUrl(520, 400, 'contain')) . '" alt="' . e($title) . '" loading="lazy"'
+                        . ' style="max-width:100%; height:auto; max-height:420px; margin-top:16px; border-radius:10px;'
+                        . ' border:1px solid #f8bbd0; box-shadow:0 2px 10px rgba(0,0,0,0.10); background:#fff;"></a>'
+                        . '<div style="font-size:0.85em; color:#8a7a68; margin-top:6px;">📄 ' . e($title) . '</div>';
+                }
+            }
+
+            return '';
+        }
+
+        return '';
+    }
+
+    /**
+     * « Aujourd'hui, c'est X génération(s) sur notre arbre qui compte
+     * N personne(s) réparties en M famille(s). » — générations calculées
+     * sous la racine de l'arbre ; les nombres ouvrent les listes natives
+     * complètes ; pluriels gérés.
+     */
+    private function statsLine(Tree $tree): string
+    {
+        $individuals = (int) DB::table('individuals')->where('i_file', '=', $tree->id())->count();
+        $families    = (int) DB::table('families')->where('f_file', '=', $tree->id())->count();
+
+        if ($individuals < 1) {
+            return '';
+        }
+
+        $root        = $this->resolveRoot($tree)['person'];
+        $generations = $root !== null ? $this->branchStats($root)['generations'] : 0;
+
+        $individuals_url = route(IndividualListModule::class, ['tree' => $tree->name(), 'show_all' => 'yes', 'show_marnm' => '']);
+        $families_url    = route(FamilyListModule::class, ['tree' => $tree->name(), 'show_all' => 'yes', 'show_marnm' => '']);
+
+        return 'Aujourd’hui, c’est '
+            . I18N::plural('%s génération', '%s générations', $generations)
+            . ' sur notre arbre qui compte '
+            . '<a href="' . e($individuals_url) . '" title="Voir la liste des personnes (à ce jour)" style="color:#1a5fb4; text-decoration:underline;">'
+            . '<strong>' . I18N::plural('%s personne', '%s personnes', $individuals) . '</strong></a>'
+            . ' réparties en '
+            . '<a href="' . e($families_url) . '" title="Voir la liste des familles (à ce jour)" style="color:#1a5fb4; text-decoration:underline;">'
+            . '<strong>' . I18N::plural('%s famille', '%s familles', $families) . '</strong></a>.';
+    }
+
+    /**
+     * « La plus grande ramification » : toutes les familles ex æquo au nombre
+     * maximal d'enfants. Les familles en double (même couple) ne comptent
+     * qu'une fois.
+     */
+    private function largestFamiliesLine(Tree $tree): string
+    {
+        $rows = DB::table('link')
+            ->where('l_type', '=', 'CHIL')
+            ->where('l_file', '=', $tree->id())
+            ->select(['l_from AS fam'])
+            ->get();
+
+        $counts = [];
+
+        foreach ($rows as $row) {
+            $counts[(string) $row->fam] = ($counts[(string) $row->fam] ?? 0) + 1;
+        }
+
+        if ($counts === []) {
+            return '';
+        }
+
+        $max = max($counts);
+
+        if ($max < 1) {
+            return '';
+        }
+
+        $lines = [];
+        $seen  = [];
+
+        foreach (array_keys(array_filter($counts, static fn (int $n): bool => $n === $max)) as $xref) {
+            $family = Registry::familyFactory()->make((string) $xref, $tree);
+
+            if (!$family instanceof Family || !$family->canShow()) {
+                continue;
+            }
+
+            $husband = $family->husband();
+            $wife    = $family->wife();
+            $couple  = ($husband instanceof Individual || $wife instanceof Individual)
+                ? ($husband?->xref() ?? '') . '|' . ($wife?->xref() ?? '')
+                : $family->xref();
+
+            if (isset($seen[$couple])) {
+                continue;
+            }
+
+            $seen[$couple] = true;
+
+            $name = strip_tags((string) preg_replace('/></', '> <', $family->fullName()));
+            $name = str_replace('++', '', $name);
+            $name = trim((string) preg_replace('/\s+/', ' ', html_entity_decode($name, ENT_QUOTES | ENT_HTML5, 'UTF-8')));
+
+            $lines[] = '&bull; <a href="' . e($family->url()) . '" style="color:inherit; text-decoration:underline;"><strong>' . e($name) . '</strong></a>';
+        }
+
+        if ($lines === []) {
+            return '';
+        }
+
+        $intro = count($lines) === 1
+            ? 'Bravo à la famille :'
+            : 'Bravo aux ' . I18N::number(count($lines)) . ' familles :';
+
+        return '🌿 <strong>La plus grande ramification : ' . I18N::number($max) . ' enfants !</strong><br>'
+            . $intro . '<br>' . implode('<br>', $lines) . '.';
+    }
+}
