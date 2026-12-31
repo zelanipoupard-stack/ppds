@@ -144,6 +144,19 @@ trait PpdsMapTrait
             }
         }
 
+        foreach ($series as &$series_item) {
+            $series_item['people'] = array_filter(
+                $series_item['people'],
+                static fn ($person): bool => $person instanceof Individual && $person->canShow() && $person->canShowName()
+            );
+        }
+        unset($series_item);
+
+        $series = array_values(array_filter(
+            $series,
+            static fn (array $item): bool => $item['people'] !== []
+        ));
+
         // Index de repli : coordonnées des lieux partagés (_LOC).
         $loc_index = $this->sharedPlaceIndex($tree);
 
@@ -286,7 +299,7 @@ trait PpdsMapTrait
 
         // Lieux partagés (Vesta / GEDCOM-L) : lien « 3 _LOC @XREF@ ».
         if ($coords === null) {
-            $coords = $this->sharedPlaceCoords($fact->gedcom(), $tree);
+            $coords = $this->sharedPlaceCoords($this->ppdsPrivatizeFactGedcom($fact), $tree);
         }
 
         $date = $fact->date();
@@ -315,7 +328,9 @@ trait PpdsMapTrait
             return null;
         }
 
-        return $this->coordsFromGedcom($record->gedcom());
+        $gedcom = $this->ppdsVisibleRecordGedcom($record);
+
+        return $gedcom === '' ? null : $this->coordsFromGedcom($gedcom);
     }
 
     /**
@@ -353,8 +368,10 @@ trait PpdsMapTrait
     {
         static $cache = [];
 
-        if (isset($cache[$tree->id()])) {
-            return $cache[$tree->id()];
+        $cache_key = $tree->id() . '|' . Auth::accessLevel($tree);
+
+        if (isset($cache[$cache_key])) {
+            return $cache[$cache_key];
         }
 
         $index = [];
@@ -365,7 +382,7 @@ trait PpdsMapTrait
                 ->where('o_type', '=', '_LOC')
                 ->pluck('o_id');
         } catch (\Throwable) {
-            return $cache[$tree->id()] = $index;
+            return $cache[$cache_key] = $index;
         }
 
         foreach ($xrefs as $xref) {
@@ -375,7 +392,11 @@ trait PpdsMapTrait
                 continue;
             }
 
-            $gedcom = $record->gedcom();
+            $gedcom = $this->ppdsVisibleRecordGedcom($record);
+
+            if ($gedcom === '') {
+                continue;
+            }
 
             if (preg_match('/^1 NAME (.+)$/m', $gedcom, $m) !== 1) {
                 continue;
@@ -393,7 +414,7 @@ trait PpdsMapTrait
             $index[strtolower(trim(explode(',', $name)[0]))] ??= $coords;
         }
 
-        return $cache[$tree->id()] = $index;
+        return $cache[$cache_key] = $index;
     }
 
     /**

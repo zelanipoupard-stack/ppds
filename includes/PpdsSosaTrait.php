@@ -105,7 +105,7 @@ trait PpdsSosaTrait
     {
         static $cache = [];
 
-        $key = $tree->id();
+        $key = $tree->id() . '|' . Auth::accessLevel($tree) . '|' . $generations;
 
         if (isset($cache[$key])) {
             return $cache[$key];
@@ -137,21 +137,23 @@ trait PpdsSosaTrait
 
     /**
      * Carte xref → numéro Sosa des ancêtres de la racine de l'arbre
-     * (cache statique par arbre : la barre latérale est rendue sur chaque
+     * (cache statique par arbre et niveau d’accès : la barre latérale est rendue sur chaque
      * page de fiche, le calcul ne doit se faire qu'une fois par requête).
      */
     private function sosaNumbersOfRoot(Tree $tree): array
     {
         static $cache = [];
 
-        if (isset($cache[$tree->id()])) {
-            return $cache[$tree->id()];
+        $cache_key = $tree->id() . '|' . Auth::accessLevel($tree);
+
+        if (isset($cache[$cache_key])) {
+            return $cache[$cache_key];
         }
 
         $root = $this->resolveRoot($tree)['person'] ?? null;
 
         if ($root === null) {
-            return $cache[$tree->id()] = [];
+            return $cache[$cache_key] = [];
         }
 
         $people = $this->sosaAncestors($root, 30)['people'] ?? [];
@@ -161,7 +163,7 @@ trait PpdsSosaTrait
             $map[$person->xref()] = $number;
         }
 
-        return $cache[$tree->id()] = $map;
+        return $cache[$cache_key] = $map;
     }
 
     /**
@@ -277,6 +279,10 @@ trait PpdsSosaTrait
      */
     private function sosaAncestors(Individual $root, int $generations): array
     {
+        if (!$root->canShow() || !$root->canShowName()) {
+            return ['people' => [], 'ambiguous' => []];
+        }
+
         $generations = max(1, min(31, $generations));
         $limit       = (2 ** $generations) - 1;
 
@@ -297,6 +303,10 @@ trait PpdsSosaTrait
             $family_count = 0;
 
             foreach ($person->childFamilies() as $family) {
+                if (!$family->canShow() || !$family->canShowName()) {
+                    continue;
+                }
+
                 $family_count++;
                 $first_family ??= $family;
             }
@@ -312,12 +322,12 @@ trait PpdsSosaTrait
             $father = $first_family->husband();
             $mother = $first_family->wife();
 
-            if ($father instanceof Individual) {
+            if ($father instanceof Individual && $father->canShow() && $father->canShowName()) {
                 $people[$number * 2] = $father;
                 $queue[]             = $number * 2;
             }
 
-            if ($mother instanceof Individual) {
+            if ($mother instanceof Individual && $mother->canShow() && $mother->canShowName()) {
                 $people[$number * 2 + 1] = $mother;
                 $queue[]                 = $number * 2 + 1;
             }
@@ -338,9 +348,13 @@ trait PpdsSosaTrait
             $father = null;
 
             foreach ($person->childFamilies() as $family) {
+                if (!$family->canShow() || !$family->canShowName()) {
+                    continue;
+                }
+
                 $husband = $family->husband();
 
-                if ($husband instanceof Individual) {
+                if ($husband instanceof Individual && $husband->canShow() && $husband->canShowName()) {
                     $father = $husband;
                     break;
                 }
@@ -364,6 +378,10 @@ trait PpdsSosaTrait
      */
     private function descendants(Individual $root, int $maximum): array
     {
+        if (!$root->canShow() || !$root->canShowName()) {
+            return [];
+        }
+
         $queue       = [$root];
         $visited     = [$root->xref() => true];
         $descendants = [];
@@ -373,8 +391,12 @@ trait PpdsSosaTrait
             $person = array_shift($queue);
 
             foreach ($person->spouseFamilies() as $family) {
+                if (!$family->canShow() || !$family->canShowName()) {
+                    continue;
+                }
+
                 foreach ($family->children() as $child) {
-                    if (!$child instanceof Individual) {
+                    if (!$child instanceof Individual || !$child->canShow() || !$child->canShowName()) {
                         continue;
                     }
 

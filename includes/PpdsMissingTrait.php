@@ -144,23 +144,18 @@ trait PpdsMissingTrait
      * ------------------------------------------------------------------ */
 
     /**
-     * Vrai si le GEDCOM de l'individu contient au moins une citation SOUR.
-     * Le GEDCOM complet de l'individu comprend les citations directement
-     * rattachées à la personne ainsi que celles de ses faits/événements.
-     * Les notes et médias seuls ne sont volontairement pas considérés
-     * comme des sources.
+     * Vrai si au moins une citation SOUR visible est présente sur l'individu
+     * ou sur l'un de ses faits/événements.
+     * Les notes et médias seuls ne sont pas considérés comme des sources.
      */
     private function hasSourceCitation(Individual $individual): bool
     {
-        // Citations de l'individu et de ses faits/événements personnels.
-        if (preg_match('/^\d+ SOUR(?:\s|$)/m', $individual->gedcom()) === 1) {
+        if ($this->ppdsRecordHasSource($individual)) {
             return true;
         }
 
-        // Les mariages sont portés par les fiches FAM dans GEDCOM : on
-        // vérifie donc aussi les familles où cet individu est conjoint.
         foreach ($individual->spouseFamilies() as $family) {
-            if (preg_match('/^\d+ SOUR(?:\s|$)/m', $family->gedcom()) === 1) {
+            if ($this->ppdsRecordHasSource($family)) {
                 return true;
             }
         }
@@ -258,7 +253,7 @@ trait PpdsMissingTrait
 
         // Naissances les plus anciennes d'abord, parmi les personnes nées depuis
         // moins de MAX_LIVING_AGE ans ; la première sans décès enregistré est la
-        // plus âgée. Décès lu dans le GEDCOM brut (insensible à la vie privée).
+        // plus âgée. Seules les personnes et naissances visibles sont affichées.
         for ($offset = 0; $offset < 5000; $offset += 500) {
             $rows = DB::table('dates')
                 ->join('individuals', static function ($join): void {
@@ -272,7 +267,7 @@ trait PpdsMissingTrait
                 ->orderBy('d_julianday1')
                 ->offset($offset)
                 ->limit(500)
-                ->select(['i_id AS xref', 'i_gedcom AS gedcom', 'd_julianday1 AS jd'])
+                ->select(['i_id AS xref', 'd_julianday1 AS jd'])
                 ->get();
 
             if ($rows->isEmpty()) {
@@ -280,17 +275,27 @@ trait PpdsMissingTrait
             }
 
             foreach ($rows as $row) {
-                if (str_contains("\n" . $row->gedcom, "\n1 DEAT")) {
+                $person = Registry::individualFactory()->make((string) $row->xref, $tree);
+
+                if (!$person instanceof Individual || !$person->canShow() || !$person->canShowName()) {
                     continue;
                 }
 
-                $person = Registry::individualFactory()->make((string) $row->xref, $tree, (string) $row->gedcom);
+                $birth_fact = $person->facts(['BIRT'])->first(
+                    static fn (Fact $fact): bool => $fact->canShow()
+                        && $fact->date()->isOK()
+                        && $fact->date()->minimumJulianDay() === (int) $row->jd
+                );
 
-                if (!$person instanceof Individual || !$person->canShowName()) {
-                    return $confidential;
+                if ($birth_fact === null) {
+                    continue;
                 }
 
-                $age = (int) floor(($today - (int) $row->jd) / 365.25);
+                if (count($person->facts(['DEAT'], false, Auth::PRIV_HIDE)) > 0) {
+                    continue;
+                }
+
+                $age = (int) floor(($today - $birth_fact->date()->minimumJulianDay()) / 365.25);
 
                 return '<div class="rec-age">' . $age . ' ans</div>'
                     . '<div class="rec-titre">' . $title . '</div>'
@@ -336,7 +341,7 @@ trait PpdsMissingTrait
                     continue;
                 }
 
-                preg_match_all('/(?:^|\n)2 OBJE @([^@\n]+)@/', "\n" . $fact->gedcom(), $matches);
+                preg_match_all('/(?:^|\n)2 OBJE @([^@\n]+)@/', $this->ppdsPrivatizeFactGedcom($fact), $matches);
 
                 foreach ($matches[1] ?? [] as $media_xref) {
                     $media = Registry::mediaFactory()->make($media_xref, $tree);
@@ -385,8 +390,8 @@ trait PpdsMissingTrait
      */
     private function statsLine(Tree $tree): string
     {
-        $individuals = (int) DB::table('individuals')->where('i_file', '=', $tree->id())->count();
-        $families    = (int) DB::table('families')->where('f_file', '=', $tree->id())->count();
+        $individuals = count($this->ppdsVisibleRecords($tree, 'individual'));
+        $families    = count($this->ppdsVisibleRecords($tree, 'family'));
 
         if ($individuals < 1) {
             return '';
@@ -415,16 +420,21 @@ trait PpdsMissingTrait
      */
     private function largestFamiliesLine(Tree $tree): string
     {
-        $rows = DB::table('link')
-            ->where('l_type', '=', 'CHIL')
-            ->where('l_file', '=', $tree->id())
-            ->select(['l_from AS fam'])
-            ->get();
-
+        $families = $this->ppdsVisibleRecords($tree, 'family');
         $counts = [];
 
-        foreach ($rows as $row) {
-            $counts[(string) $row->fam] = ($counts[(string) $row->fam] ?? 0) + 1;
+        foreach ($families as $family) {
+            $children = 0;
+
+            foreach ($family->children() as $child) {
+                if ($child instanceof Individual && $child->canShow() && $child->canShowName()) {
+                    $children++;
+                }
+            }
+
+            if ($children > 0) {
+                $counts[(string) $family->xref()] = $children;
+            }
         }
 
         if ($counts === []) {
@@ -441,9 +451,9 @@ trait PpdsMissingTrait
         $seen  = [];
 
         foreach (array_keys(array_filter($counts, static fn (int $n): bool => $n === $max)) as $xref) {
-            $family = Registry::familyFactory()->make((string) $xref, $tree);
+            $family = $families[$xref] ?? null;
 
-            if (!$family instanceof Family || !$family->canShow()) {
+            if (!$family instanceof Family || !$family->canShow() || !$family->canShowName()) {
                 continue;
             }
 
