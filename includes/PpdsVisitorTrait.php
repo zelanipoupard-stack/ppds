@@ -16,7 +16,7 @@ use Psr\Http\Message\ServerRequestInterface;
 
 trait PpdsVisitorTrait
 {
-    private function resolveRoot(Tree $tree, string $override = ''): array
+    private function resolveRoot(Tree $tree, string $override = '', int|null $access_level = null): array
     {
         $requested = trim($override) !== ''
             ? trim($override)
@@ -44,7 +44,7 @@ trait PpdsVisitorTrait
 
         $person = Registry::individualFactory()->make($xref, $tree);
 
-        if (!$person instanceof Individual || !$person->canShow()) {
+        if (!$person instanceof Individual || !$person->canShow($access_level)) {
             return [
                 'person'    => null,
                 'error'     => 'La fiche de l’individu de référence est introuvable ou non visible.',
