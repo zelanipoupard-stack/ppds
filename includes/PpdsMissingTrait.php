@@ -347,7 +347,7 @@ trait PpdsMissingTrait
     /**
      * « Aujourd'hui, c'est X génération(s) sur notre arbre qui compte
      * N personne(s) réparties en M famille(s). » — générations calculées
-     * sous la racine de l'arbre ; les nombres ouvrent les listes natives
+     * sur tout l'arbre visible ; les nombres ouvrent les listes natives
      * complètes ; pluriels gérés.
      */
     private function statsLine(Tree $tree): string
@@ -359,8 +359,7 @@ trait PpdsMissingTrait
             return '';
         }
 
-        $root        = $this->resolveRoot($tree)['person'];
-        $generations = $root !== null ? $this->branchStats($root)['generations'] : 0;
+        $generations = $this->treeGenerations($tree);
 
         $individuals_url = route(IndividualListModule::class, ['tree' => $tree->name(), 'show_all' => 'yes', 'show_marnm' => '']);
         $families_url    = route(FamilyListModule::class, ['tree' => $tree->name(), 'show_all' => 'yes', 'show_marnm' => '']);
@@ -373,6 +372,66 @@ trait PpdsMissingTrait
             . ' réparties en '
             . '<a href="' . e($families_url) . '" title="Voir la liste des familles (à ce jour)" style="color:#1a5fb4; text-decoration:underline;">'
             . '<strong>' . I18N::plural('%s famille', '%s familles', $families) . '</strong></a>.';
+    }
+
+    private function treeGenerations(Tree $tree): int
+    {
+        $individuals = $this->ppdsVisibleRecords($tree, 'individual');
+        $children    = array_fill_keys(array_keys($individuals), []);
+
+        foreach ($this->ppdsVisibleRecords($tree, 'family') as $family) {
+            $family_children = $family->children();
+
+            foreach ($family->spouses() as $parent) {
+                $parent_xref = $parent->xref();
+
+                if (!isset($individuals[$parent_xref])) {
+                    continue;
+                }
+
+                foreach ($family_children as $child) {
+                    $child_xref = $child->xref();
+
+                    if ($child_xref === $parent_xref || !isset($individuals[$child_xref])) {
+                        continue;
+                    }
+
+                    $children[$parent_xref][$child_xref] = true;
+                }
+            }
+        }
+
+        $depths   = [];
+        $visiting = [];
+
+        $depth = function (string $xref) use (&$depth, &$depths, &$visiting, $children): int {
+            if (isset($depths[$xref])) {
+                return $depths[$xref];
+            }
+
+            if (isset($visiting[$xref])) {
+                return 0;
+            }
+
+            $visiting[$xref] = true;
+            $longest         = 0;
+
+            foreach (array_keys($children[$xref]) as $child_xref) {
+                $longest = max($longest, $depth((string) $child_xref));
+            }
+
+            unset($visiting[$xref]);
+
+            return $depths[$xref] = $longest + 1;
+        };
+
+        $generations = 0;
+
+        foreach (array_keys($individuals) as $xref) {
+            $generations = max($generations, $depth((string) $xref));
+        }
+
+        return $generations;
     }
 
     /**
