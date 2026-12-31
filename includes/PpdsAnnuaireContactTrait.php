@@ -225,6 +225,7 @@ trait PpdsAnnuaireContactTrait
         $individuals = DB::table('individuals')->where('i_file', '=', $tree->id())->get(['i_id', 'i_gedcom']);
         $individual_url = $this->frontControllerPrefix() . '%2Ftree%2F' . rawurlencode($tree->name()) . '%2Findividual%2F';
         $can_edit_contacts = Auth::isManager($tree) || Auth::isEditor($tree);
+        $branch_memberships = null;
 
         // Vivants avec/sans coordonnées (les très jeunes enfants sont écartés).
         $with    = [];
@@ -259,12 +260,15 @@ trait PpdsAnnuaireContactTrait
 
             $nm = $this->nameData($person);
 
+            $branch_memberships ??= $this->branchMemberships($tree);
+
             $cell = [
                 'xref'  => $xref,
                 'name'  => $nm['full'] !== '' ? $nm['full'] : e($xref),
                 'url'   => $individual_url . rawurlencode($xref),
                 'age'   => $status['age'],
                 'birth_date' => $birth_date->isOK() ? strip_tags($birth_date->display()) : '',
+                'branches' => $branch_memberships[$xref] ?? [],
                 'phone' => e($contact['phone']),
                 'email' => $contact['email'] !== ''
                     ? '<a href="mailto:' . e($contact['email']) . '">' . e($contact['email']) . '</a>'
