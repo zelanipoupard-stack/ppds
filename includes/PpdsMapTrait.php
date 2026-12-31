@@ -29,18 +29,33 @@ trait PpdsMapTrait
         // (v1.1.13 : resolveRoot() n'est plus appelé deux fois.)
         $root = $this->resolveRoot($tree)['person'];
 
+        // Index de repli : coordonnées des lieux partagés (_LOC).
+        $loc_index = $this->sharedPlaceIndex($tree);
+
         if ($root === null && !Auth::check()) {
             $individuals = DB::table('individuals')
                 ->where('i_file', '=', $tree->id())
+                ->where('i_gedcom', 'LIKE', '%' . "\n" . '2 PLAC%')
                 ->orderBy('i_id')
                 ->get(['i_id', 'i_gedcom']);
 
             foreach ($individuals as $row) {
                 $candidate = Registry::individualFactory()->make((string) $row->i_id, $tree, $row->i_gedcom);
 
-                if ($candidate instanceof Individual && $candidate->canShow() && $candidate->canShowName()) {
-                    $root = $candidate;
-                    break;
+                if (!$candidate instanceof Individual || !$candidate->canShow() || !$candidate->canShowName()) {
+                    continue;
+                }
+
+                foreach ($this->placeFacts($candidate, $tree) as $fact) {
+                    $coords = $fact['coords']
+                        ?? $loc_index[strtolower(trim($fact['place']))]
+                        ?? $loc_index[strtolower(trim(explode(',', $fact['place'])[0]))]
+                        ?? null;
+
+                    if ($coords !== null) {
+                        $root = $candidate;
+                        break 2;
+                    }
                 }
             }
         }
@@ -124,9 +139,6 @@ trait PpdsMapTrait
             $series,
             static fn (array $item): bool => $item['people'] !== []
         ));
-
-        // Index de repli : coordonnées des lieux partagés (_LOC).
-        $loc_index = $this->sharedPlaceIndex($tree);
 
         $places      = [];
         $facts_total = 0;
