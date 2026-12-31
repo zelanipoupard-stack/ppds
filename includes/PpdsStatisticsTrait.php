@@ -103,9 +103,6 @@ trait PpdsStatisticsTrait
 
     private function ppdsStatisticsData(Tree $tree): array
     {
-        $access_level = Auth::accessLevel($tree);
-        $individuals = $this->ppdsVisibleRecords($tree, 'individual', $access_level);
-        $families = $this->ppdsVisibleRecords($tree, 'family', $access_level);
         $data = [
             'cards' => [],
             'given_names' => [],
@@ -113,6 +110,37 @@ trait PpdsStatisticsTrait
             'calendar' => [],
             'health' => null,
         ];
+        $needs_records = false;
+
+        foreach (['individuals', 'families', 'ages', 'names', 'calendar', 'health'] as $key) {
+            if ($this->ppdsStatisticsCanView($key)) {
+                $needs_records = true;
+                break;
+            }
+        }
+
+        $needs_generations = $this->ppdsStatisticsCanView('generations');
+
+        if (!$needs_records && !$needs_generations) {
+            return $data;
+        }
+
+        $access_level = Auth::accessLevel($tree);
+        $all_generations = $needs_generations && !Auth::check() && $this->ppdsStatisticsVisibility('generations') === 'public';
+        $generation_individuals = null;
+        $generation_families = null;
+
+        if ($all_generations && !$needs_records) {
+            [$individuals, $families] = $this->ppdsStatisticsLoad($tree, Auth::PRIV_HIDE);
+            $generation_individuals = $individuals;
+            $generation_families = $families;
+        } else {
+            [$individuals, $families] = $this->ppdsStatisticsLoad($tree, $access_level);
+
+            if ($all_generations) {
+                [$generation_individuals, $generation_families] = $this->ppdsStatisticsLoad($tree, Auth::PRIV_HIDE);
+            }
+        }
 
         if ($this->ppdsStatisticsCanView('individuals')) {
             $data['cards'][] = [
@@ -130,22 +158,21 @@ trait PpdsStatisticsTrait
             ];
         }
 
-        if ($this->ppdsStatisticsCanView('generations')) {
-            $all_records = !Auth::check() && $this->ppdsStatisticsVisibility('generations') === 'public';
+        if ($needs_generations) {
             $data['cards'][] = [
                 'label' => 'Générations',
-                'value' => I18N::number($this->treeGenerations($tree, $all_records)),
-                'detail' => $all_records ? 'Nombre global agrégé, sans nom de personne.' : 'Profondeur calculée avec vos droits.',
+                'value' => I18N::number($this->ppdsStatisticsGenerations($generation_individuals ?? $individuals, $generation_families ?? $families)),
+                'detail' => $all_generations ? 'Nombre global agrégé, sans nom de personne.' : 'Profondeur calculée avec vos droits.',
             ];
         }
 
         if ($this->ppdsStatisticsCanView('ages')) {
-            $this->ppdsStatisticsAddAgeCards($data['cards'], $individuals, $families, $access_level);
+            $this->ppdsStatisticsAddAgeCards($data['cards'], $individuals, $families);
         }
 
         if ($this->ppdsStatisticsCanView('names')) {
-            $data['given_names'] = $this->ppdsStatisticsTopNames($individuals, 'givn');
-            $data['surnames'] = $this->ppdsStatisticsTopNames($individuals, 'surn');
+            $data['given_names'] = $this->ppdsStatisticsTopNames($individuals, 'given');
+            $data['surnames'] = $this->ppdsStatisticsTopNames($individuals, 'surname');
         }
 
         if ($this->ppdsStatisticsCanView('calendar')) {
@@ -153,18 +180,227 @@ trait PpdsStatisticsTrait
         }
 
         if ($this->ppdsStatisticsCanView('health')) {
-            $data['health'] = $this->ppdsStatisticsHealth($individuals, $families, $access_level);
+            $data['health'] = $this->ppdsStatisticsHealth($individuals, $families);
         }
 
         return $data;
     }
 
-    private function ppdsStatisticsAddAgeCards(array &$cards, array $individuals, array $families, int $access_level): void
+    private function ppdsStatisticsLoad(Tree $tree, int $access_level): array
+    {
+        $individual_rows = $this->ppdsStatisticsRows($tree, 'individual', $access_level);
+        $family_rows = $this->ppdsStatisticsRows($tree, 'family', $access_level);
+
+        return [
+            $this->ppdsStatisticsIndividuals($individual_rows),
+            $this->ppdsStatisticsFamilies($family_rows),
+        ];
+    }
+
+    private function ppdsStatisticsRows(Tree $tree, string $type, int $access_level): array
+    {
+        $records = $this->ppdsVisibleRecords($tree, $type, $access_level);
+        $rows = [];
+
+        foreach ($records as $record) {
+            $gedcom = $access_level === Auth::PRIV_NONE
+                ? $record->gedcom()
+                : $record->privatizeGedcom($access_level);
+
+            if ($gedcom !== '') {
+                $rows[(string) $record->xref()] = $gedcom;
+            }
+        }
+
+        return $rows;
+    }
+
+    private function ppdsStatisticsIndividuals(array $rows): array
+    {
+        $individuals = [];
+
+        foreach ($rows as $xref => $gedcom) {
+            $name = $this->ppdsStatisticsName($gedcom);
+            $birth = $this->ppdsStatisticsEvent($gedcom, 'BIRT');
+            $death = $this->ppdsStatisticsEvent($gedcom, 'DEAT');
+
+            $individuals[$xref] = [
+                'xref' => $xref,
+                'name' => $name['full'],
+                'given' => $name['given'],
+                'surname' => $name['surname'],
+                'birth' => $birth['date'],
+                'birth_place' => $birth['place'],
+                'death' => $death['date'],
+                'source' => preg_match('/\n[1-9] SOUR(?:\s|$)/', $gedcom) === 1,
+                'family_links' => $this->ppdsStatisticsLinks($gedcom, ['FAMC', 'FAMS']),
+            ];
+        }
+
+        return $individuals;
+    }
+
+    private function ppdsStatisticsFamilies(array $rows): array
+    {
+        $families = [];
+
+        foreach ($rows as $xref => $gedcom) {
+            $marriage = $this->ppdsStatisticsEvent($gedcom, 'MARR');
+
+            $families[$xref] = [
+                'xref' => $xref,
+                'husband' => $this->ppdsStatisticsLink($gedcom, 'HUSB'),
+                'wife' => $this->ppdsStatisticsLink($gedcom, 'WIFE'),
+                'children' => $this->ppdsStatisticsLinks($gedcom, ['CHIL']),
+                'marriage' => $marriage['date'],
+            ];
+        }
+
+        return $families;
+    }
+
+    private function ppdsStatisticsName(string $gedcom): array
+    {
+        $full = '';
+        $given = '';
+        $surname = '';
+
+        if (preg_match('/\n1 NAME\s+([^\r\n]+)/', $gedcom, $match) === 1) {
+            $value = trim($match[1]);
+
+            if (preg_match('/^(.*?)\/(.*?)\/(.*)$/u', $value, $parts) === 1) {
+                $given = trim($parts[1]);
+                $surname = trim($parts[2]);
+                $full = trim($given . ' ' . $surname . ' ' . trim($parts[3]));
+            } else {
+                $full = trim(str_replace('/', '', $value));
+                $given = $full;
+            }
+        }
+
+        return [
+            'full' => trim((string) preg_replace('/\s+/u', ' ', $full)),
+            'given' => trim((string) preg_replace('/\s+/u', ' ', $given)),
+            'surname' => trim((string) preg_replace('/\s+/u', ' ', $surname)),
+        ];
+    }
+
+    private function ppdsStatisticsEvent(string $gedcom, string $tag): array
+    {
+        $result = ['date' => null, 'place' => ''];
+        $pattern = '/\n1 ' . preg_quote($tag, '/') . '\b(.*?)(?=\n[01] |\z)/ms';
+
+        if (preg_match_all($pattern, $gedcom, $matches, PREG_SET_ORDER) === false) {
+            return $result;
+        }
+
+        foreach ($matches as $match) {
+            $block = $match[1];
+            $date = null;
+            $place = '';
+
+            if (preg_match('/\n2 DATE\s+([^\r\n]+)/', $block, $date_match) === 1) {
+                $date = new Date(trim($date_match[1]));
+            }
+
+            if (preg_match('/\n2 PLAC\s+([^\r\n]+)/', $block, $place_match) === 1) {
+                $place = trim($place_match[1]);
+            }
+
+            if ($date !== null && ($result['date'] === null || (!$result['date']->isOK() && $date->isOK()))) {
+                $result['date'] = $date;
+            }
+
+            if ($result['place'] === '' && $place !== '') {
+                $result['place'] = $place;
+            }
+        }
+
+        return $result;
+    }
+
+    private function ppdsStatisticsLink(string $gedcom, string $tag): ?string
+    {
+        if (preg_match('/\n1 ' . preg_quote($tag, '/') . '\s+@([^@]+)@/', $gedcom, $match) === 1) {
+            return $match[1];
+        }
+
+        return null;
+    }
+
+    private function ppdsStatisticsLinks(string $gedcom, array $tags): array
+    {
+        $links = [];
+
+        foreach ($tags as $tag) {
+            if (preg_match_all('/\n1 ' . preg_quote($tag, '/') . '\s+@([^@]+)@/', $gedcom, $matches) !== false) {
+                $links = array_merge($links, $matches[1]);
+            }
+        }
+
+        return array_values(array_unique($links));
+    }
+
+    private function ppdsStatisticsGenerations(array $individuals, array $families): int
+    {
+        $children = array_fill_keys(array_keys($individuals), []);
+
+        foreach ($families as $family) {
+            $family_children = $this->ppdsStatisticsFamilyChildren($family, $individuals);
+
+            foreach ($this->ppdsStatisticsFamilySpouses($family, $individuals) as $parent) {
+                $parent_xref = $parent['xref'];
+
+                foreach ($family_children as $child) {
+                    $child_xref = $child['xref'];
+
+                    if ($child_xref === $parent_xref) {
+                        continue;
+                    }
+
+                    $children[$parent_xref][$child_xref] = true;
+                }
+            }
+        }
+
+        $depths = [];
+        $visiting = [];
+        $depth = function (string $xref) use (&$depth, &$depths, &$visiting, $children): int {
+            if (isset($depths[$xref])) {
+                return $depths[$xref];
+            }
+
+            if (isset($visiting[$xref])) {
+                return 0;
+            }
+
+            $visiting[$xref] = true;
+            $longest = 0;
+
+            foreach (array_keys($children[$xref] ?? []) as $child_xref) {
+                $longest = max($longest, $depth((string) $child_xref));
+            }
+
+            unset($visiting[$xref]);
+
+            return $depths[$xref] = $longest + 1;
+        };
+
+        $generations = 0;
+
+        foreach (array_keys($individuals) as $xref) {
+            $generations = max($generations, $depth((string) $xref));
+        }
+
+        return $generations;
+    }
+
+    private function ppdsStatisticsAddAgeCards(array &$cards, array $individuals, array $families): void
     {
         $lifespans = [];
 
         foreach ($individuals as $person) {
-            $age = $this->ppdsStatisticsAge($person->getBirthDate(), $person->getDeathDate());
+            $age = $this->ppdsStatisticsAge($person['birth'], $person['death']);
 
             if ($age !== null && $age <= 120) {
                 $lifespans[] = $age;
@@ -183,7 +419,7 @@ trait PpdsStatisticsTrait
             $children = 0;
 
             foreach ($families as $family) {
-                $children += count($family->children($access_level));
+                $children += count($this->ppdsStatisticsFamilyChildren($family, $individuals));
             }
 
             $cards[] = [
@@ -193,7 +429,7 @@ trait PpdsStatisticsTrait
             ];
         }
 
-        $marriage_ages = $this->ppdsStatisticsMarriageAges($families, $access_level);
+        $marriage_ages = $this->ppdsStatisticsMarriageAges($families, $individuals);
 
         if ($marriage_ages !== []) {
             $cards[] = [
@@ -204,9 +440,9 @@ trait PpdsStatisticsTrait
         }
     }
 
-    private function ppdsStatisticsAge(Date $birth, Date $event): ?float
+    private function ppdsStatisticsAge(?Date $birth, ?Date $event): ?float
     {
-        if (!$birth->isOK() || !$event->isOK()) {
+        if ($birth === null || $event === null || !$birth->isOK() || !$event->isOK()) {
             return null;
         }
 
@@ -215,19 +451,17 @@ trait PpdsStatisticsTrait
         return $days < 0 ? null : $days / 365.25;
     }
 
-    private function ppdsStatisticsMarriageAges(array $families, int $access_level): array
+    private function ppdsStatisticsMarriageAges(array $families, array $individuals): array
     {
         $ages = [];
 
         foreach ($families as $family) {
-            $marriage = $family->getMarriageDate();
-
-            if (!$marriage->isOK()) {
+            if ($family['marriage'] === null) {
                 continue;
             }
 
-            foreach ($family->spouses($access_level) as $spouse) {
-                $age = $this->ppdsStatisticsAge($spouse->getBirthDate(), $marriage);
+            foreach ($this->ppdsStatisticsFamilySpouses($family, $individuals) as $spouse) {
+                $age = $this->ppdsStatisticsAge($spouse['birth'], $family['marriage']);
 
                 if ($age !== null && $age <= 100) {
                     $ages[] = $age;
@@ -244,9 +478,7 @@ trait PpdsStatisticsTrait
         $labels = [];
 
         foreach ($individuals as $person) {
-            $names = $person->getAllNames();
-            $primary = $person->getPrimaryName();
-            $value = trim((string) ($names[$primary][$field] ?? ''));
+            $value = trim($person[$field]);
 
             if ($value === '') {
                 continue;
@@ -276,23 +508,18 @@ trait PpdsStatisticsTrait
         };
 
         foreach ($individuals as $person) {
-            $birth = $person->getBirthDate();
-            $death = $person->getDeathDate();
-
-            if ($birth->isOK()) {
-                $add($birth->gregorianYear(), 'birth');
+            if ($person['birth'] !== null && $person['birth']->isOK()) {
+                $add($person['birth']->gregorianYear(), 'birth');
             }
 
-            if ($death->isOK()) {
-                $add($death->gregorianYear(), 'death');
+            if ($person['death'] !== null && $person['death']->isOK()) {
+                $add($person['death']->gregorianYear(), 'death');
             }
         }
 
         foreach ($families as $family) {
-            $marriage = $family->getMarriageDate();
-
-            if ($marriage->isOK()) {
-                $add($marriage->gregorianYear(), 'marriage');
+            if ($family['marriage'] !== null && $family['marriage']->isOK()) {
+                $add($family['marriage']->gregorianYear(), 'marriage');
             }
         }
 
@@ -311,7 +538,35 @@ trait PpdsStatisticsTrait
         return $result;
     }
 
-    private function ppdsStatisticsHealth(array $individuals, array $families, int $access_level): array
+    private function ppdsStatisticsFamilySpouses(array $family, array $individuals): array
+    {
+        $spouses = [];
+
+        foreach (['husband', 'wife'] as $key) {
+            $xref = $family[$key];
+
+            if ($xref !== null && isset($individuals[$xref])) {
+                $spouses[] = $individuals[$xref];
+            }
+        }
+
+        return $spouses;
+    }
+
+    private function ppdsStatisticsFamilyChildren(array $family, array $individuals): array
+    {
+        $children = [];
+
+        foreach ($family['children'] as $xref) {
+            if (isset($individuals[$xref])) {
+                $children[] = $individuals[$xref];
+            }
+        }
+
+        return $children;
+    }
+
+    private function ppdsStatisticsHealth(array $individuals, array $families): array
     {
         $total = count($individuals);
         $complete = 0;
@@ -322,48 +577,52 @@ trait PpdsStatisticsTrait
         $isolated = 0;
         $death_before_birth = 0;
         $duplicate_keys = [];
+        $family_xrefs = array_fill_keys(array_keys($families), true);
 
         foreach ($individuals as $person) {
-            $names = $person->getAllNames();
-            $primary = $person->getPrimaryName();
-            $full_name = trim(strip_tags($person->fullName()));
-            $given_name = trim((string) ($names[$primary]['givn'] ?? ''));
-            $surname = trim((string) ($names[$primary]['surn'] ?? ''));
-            $birth = $person->getBirthDate();
-            $death = $person->getDeathDate();
-            $has_name = $full_name !== '' || $given_name !== '' || $surname !== '';
-            $has_birth_place = trim($person->getBirthPlace()->fullName()) !== '';
+            $birth = $person['birth'];
+            $death = $person['death'];
+            $has_name = $person['name'] !== '' || $person['given'] !== '' || $person['surname'] !== '';
 
             if (!$has_name) {
                 $missing_name++;
             }
 
-            if (!$birth->isOK()) {
+            if ($birth === null || !$birth->isOK()) {
                 $missing_birth_date++;
             }
 
-            if (!$has_birth_place) {
+            if ($person['birth_place'] === '') {
                 $missing_birth_place++;
             }
 
-            if ($has_name && $birth->isOK() && $has_birth_place) {
+            if ($has_name && $birth !== null && $birth->isOK() && $person['birth_place'] !== '') {
                 $complete++;
             }
 
-            if ($this->ppdsRecordHasSource($person)) {
+            if ($person['source']) {
                 $sourced++;
             }
 
-            if (count($person->childFamilies($access_level)) === 0 && count($person->spouseFamilies($access_level)) === 0) {
+            $linked = false;
+
+            foreach ($person['family_links'] as $family_xref) {
+                if (isset($family_xrefs[$family_xref])) {
+                    $linked = true;
+                    break;
+                }
+            }
+
+            if (!$linked) {
                 $isolated++;
             }
 
-            if ($birth->isOK() && $death->isOK() && $death->julianDay() < $birth->julianDay()) {
+            if ($birth !== null && $birth->isOK() && $death !== null && $death->isOK() && $death->julianDay() < $birth->julianDay()) {
                 $death_before_birth++;
             }
 
-            if ($full_name !== '' && $birth->isOK() && $birth->minimumJulianDay() === $birth->maximumJulianDay()) {
-                $key = mb_strtoupper($full_name) . '|' . $birth->julianDay();
+            if ($person['name'] !== '' && $birth !== null && $birth->isOK() && $birth->minimumJulianDay() === $birth->maximumJulianDay()) {
+                $key = mb_strtoupper($person['name']) . '|' . $birth->julianDay();
                 $duplicate_keys[$key] = ($duplicate_keys[$key] ?? 0) + 1;
             }
         }
@@ -381,18 +640,17 @@ trait PpdsStatisticsTrait
         $close_births = 0;
 
         foreach ($families as $family) {
-            $marriage = $family->getMarriageDate();
-            $spouses = $family->spouses($access_level);
-            $children = $family->children($access_level);
+            $spouses = $this->ppdsStatisticsFamilySpouses($family, $individuals);
+            $children = $this->ppdsStatisticsFamilyChildren($family, $individuals);
             $marriage_anomaly = false;
             $parent_anomaly = false;
             $child_dates = [];
 
-            if ($marriage->isOK()) {
+            if ($family['marriage'] !== null && $family['marriage']->isOK()) {
                 foreach ($spouses as $spouse) {
-                    $birth = $spouse->getBirthDate();
+                    $birth = $spouse['birth'];
 
-                    if ($birth->isOK() && $marriage->julianDay() < $birth->julianDay()) {
+                    if ($birth !== null && $birth->isOK() && $family['marriage']->julianDay() < $birth->julianDay()) {
                         $marriage_anomaly = true;
                     }
                 }
@@ -403,18 +661,18 @@ trait PpdsStatisticsTrait
             }
 
             foreach ($children as $child) {
-                $child_birth = $child->getBirthDate();
+                $child_birth = $child['birth'];
 
-                if (!$child_birth->isOK()) {
+                if ($child_birth === null || !$child_birth->isOK()) {
                     continue;
                 }
 
                 $child_dates[] = $child_birth->julianDay();
 
                 foreach ($spouses as $spouse) {
-                    $parent_birth = $spouse->getBirthDate();
+                    $parent_birth = $spouse['birth'];
 
-                    if ($parent_birth->isOK() && $parent_birth->julianDay() > $child_birth->julianDay()) {
+                    if ($parent_birth !== null && $parent_birth->isOK() && $parent_birth->julianDay() > $child_birth->julianDay()) {
                         $parent_anomaly = true;
                     }
                 }
