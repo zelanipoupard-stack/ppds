@@ -555,8 +555,8 @@ trait PpdsMapTrait
         $close_url = $this->mapUrl($close_query);
         $wrapper_class = $is_fullscreen ? 'ppds-map-wrapper ppds-map-fullscreen' : 'ppds-map-wrapper';
         $fullscreen_control = $is_fullscreen
-            ? '<a class="btn btn-sm btn-outline-secondary ppds-map-fullscreen-button" href="' . e($close_url) . '">Fermer le plein écran</a>'
-            : '<a class="btn btn-sm btn-outline-secondary ppds-map-fullscreen-button" href="' . e($fullscreen_url) . '" target="_blank" rel="noopener">Plein écran</a>';
+            ? '<a class="btn btn-sm btn-primary ppds-map-fullscreen-button" href="' . e($close_url) . '">Fermer le plein écran</a>'
+            : '<a class="btn btn-sm btn-primary ppds-map-fullscreen-button" href="' . e($fullscreen_url) . '" target="_blank" rel="noopener">Plein écran</a>';
 
         $markers = [];
 
