@@ -75,6 +75,42 @@ use Fisharebest\Webtrees\I18N;
   </fieldset>
 
   <fieldset class="card card-body mb-4 border-secondary">
+    <legend class="h6 text-secondary">Statistiques du site</legend>
+    <input type="hidden" name="statistics_settings" value="1">
+    <?php $statistics = $statistics ?? []; ?>
+    <div class="form-check mb-3">
+      <input class="form-check-input" type="checkbox" id="ppds-stats-page-enabled" name="stats_page_enabled" value="1" <?= ($statistics['page_enabled'] ?? '') === '1' ? 'checked' : '' ?>>
+      <label class="form-check-label" for="ppds-stats-page-enabled">Activer la page publique « Statistiques de l’arbre »</label>
+    </div>
+    <p class="small text-muted">Choisissez les indicateurs à afficher et leur visibilité. Les identités individuelles ne sont pas affichées sur la page publique.</p>
+    <?php $statistics_labels = [
+      'individuals' => 'Personnes',
+      'families' => 'Familles',
+      'generations' => 'Générations',
+      'ages' => 'Âges et familles',
+      'names' => 'Noms et prénoms',
+      'calendar' => 'Calendrier',
+      'health' => 'Santé de l’arbre',
+    ]; ?>
+    <?php foreach ($statistics_labels as $key => $label) : ?>
+      <div class="row mb-2">
+        <label class="col-sm-3 col-form-label" for="ppds-stats-<?= e($key) ?>"><?= e($label) ?></label>
+        <div class="col-sm-9">
+          <select class="form-select" id="ppds-stats-<?= e($key) ?>" name="stats_visibility_<?= e($key) ?>">
+            <?php $current = $statistics[$key] ?? 'members'; ?>
+            <?php foreach (['hidden' => 'Masquée', 'members' => 'Membres uniquement', 'public' => 'Publique'] as $value => $text) : ?>
+              <option value="<?= e($value) ?>" <?= $current === $value ? 'selected' : '' ?>><?= e($text) ?></option>
+            <?php endforeach ?>
+          </select>
+        </div>
+      </div>
+    <?php endforeach ?>
+    <?php if (!empty($statistics['page_enabled']) && ($statistics_public_url ?? '') !== '') : ?>
+      <p class="mb-0"><a href="<?= e($statistics_public_url) ?>" target="_blank" rel="noopener">Voir la page publique des statistiques</a></p>
+    <?php endif; ?>
+  </fieldset>
+
+  <fieldset class="card card-body mb-4 border-secondary">
     <legend class="h6 text-secondary">Masquage visuel pour les visiteurs</legend>
     <input type="hidden" name="privacy_settings" value="1">
     <div class="form-check mb-3">
