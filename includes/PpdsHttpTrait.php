@@ -150,6 +150,10 @@ trait PpdsHttpTrait
             return $this->pageShow($request);
         }
 
+        if (str_contains($target, '/ppds-statistiques')) {
+            return $this->ppdsStatisticsPage($request);
+        }
+
         if (str_contains($target, '/ppds-appearance')) {
             return $request->getMethod() === 'POST'
                 ? $this->appearanceAdminSave($request)

@@ -77,6 +77,7 @@ require_once __DIR__ . '/includes/PpdsPagesAdminTrait.php';
 require_once __DIR__ . '/includes/PpdsContactLinksTrait.php';
 require_once __DIR__ . '/includes/PpdsUploadsTrait.php';
 require_once __DIR__ . '/includes/PpdsMissingTrait.php';
+require_once __DIR__ . '/includes/PpdsStatisticsTrait.php';
 require_once __DIR__ . '/includes/PpdsAnnuaireScanTrait.php';
 require_once __DIR__ . '/includes/PpdsAnnuairePageTrait.php';
 require_once __DIR__ . '/includes/PpdsAnnuaireAddressTrait.php';
@@ -110,6 +111,7 @@ return new class extends MinimalTheme implements ModuleCustomInterface, ModuleBl
     use PpdsContactLinksTrait;
     use PpdsUploadsTrait;
     use PpdsMissingTrait;
+    use PpdsStatisticsTrait;
     use PpdsAnnuaireScanTrait;
     use PpdsAnnuairePageTrait;
     use PpdsAnnuaireAddressTrait;
@@ -167,6 +169,8 @@ return new class extends MinimalTheme implements ModuleCustomInterface, ModuleBl
     private const string PPDS_ROUTE_APPEARANCE_NAME = 'ppds-appearance';
     private const string PPDS_ROUTE_APPEARANCE_POST_NAME = 'ppds-appearance-post';
     private const string PPDS_ROUTE_APPEARANCE_URL  = '/tree/{tree}/ppds-appearance';
+    private const string ROUTE_STATISTICS_NAME = 'ppds-statistics';
+    private const string ROUTE_STATISTICS_URL = '/tree/{tree}/ppds-statistiques';
 
     /**
      * Préfixe des préférences des pages guidées : ppds_page_{i}_menu/_title/
@@ -346,6 +350,7 @@ return new class extends MinimalTheme implements ModuleCustomInterface, ModuleBl
             'route réglages du site (POST)' => fn (): bool => $routes->post(self::PPDS_ROUTE_SETTINGS_POST_NAME, self::PPDS_ROUTE_SETTINGS_URL, $this) !== null,
             'route apparence du site' => fn (): bool => $routes->get(self::PPDS_ROUTE_APPEARANCE_NAME, self::PPDS_ROUTE_APPEARANCE_URL, $this) !== null,
             'route apparence du site (POST)' => fn (): bool => $routes->post(self::PPDS_ROUTE_APPEARANCE_POST_NAME, self::PPDS_ROUTE_APPEARANCE_URL, $this) !== null,
+            'route statistiques' => fn (): bool => $routes->get(self::ROUTE_STATISTICS_NAME, self::ROUTE_STATISTICS_URL, $this) !== null,
         ];
 
         $errors = isset($namespace_error) ? [$namespace_error] : [];
@@ -1195,6 +1200,17 @@ FWSEPIA;
     private const string PREF_FICHE_PAGE    = 'ppds_fiche_page';
     private const string PREF_STATS_URL     = 'ppds_footer_stats_url';
     private const string PREF_STATS_LABEL   = 'ppds_footer_stats_label';
+    private const string PREF_STATS_PAGE_ENABLED = 'ppds_stats_page_enabled';
+    private const string PREF_STATS_VISIBILITY_PREFIX = 'ppds_stats_visibility_';
+    private const array STATISTICS_VISIBILITY_DEFAULTS = [
+        'individuals' => 'members',
+        'families' => 'members',
+        'generations' => 'public',
+        'ages' => 'members',
+        'names' => 'members',
+        'calendar' => 'members',
+        'health' => 'members',
+    ];
 
 
 
@@ -1267,6 +1283,12 @@ FWSEPIA;
 
         $pages_items = [];
         $tree = $request->getAttribute('tree');
+
+        if ($stats_html === '' && $tree instanceof Tree && $this->ppdsStatisticsPageEnabled()) {
+            $stats_html = '<span class="ppds-footer-stats" style="display:inline-flex;align-items:center;gap:.35rem;">'
+                . '<a href="' . e($this->ppdsUrl(self::ROUTE_STATISTICS_URL, ['tree' => $tree->name()])) . '" rel="noopener">'
+                . e(I18N::translate($stats_label)) . '</a></span>';
+        }
 
         // Détection de la fiche individu compatible avec les URL « ugly »
         // de webtrees : index.php?route=/tree/{tree}/individual/{xref}/...

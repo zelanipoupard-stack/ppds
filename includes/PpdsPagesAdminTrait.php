@@ -325,6 +325,8 @@ trait PpdsPagesAdminTrait
             'visual_hide_show_relatives' => (string) $this->getPreference(self::PREF_VISUAL_HIDE_SHOW_RELATIVES, ''),
             'visual_hide_header_search' => (string) $this->getPreference(self::PREF_VISUAL_HIDE_HEADER_SEARCH, ''),
             'family_parents_last' => (string) $this->getPreference(self::PREF_FAMILY_PARENTS_LAST, ''),
+            'statistics' => $this->ppdsStatisticsSettings(),
+            'statistics_public_url' => $this->ppdsUrl(self::ROUTE_STATISTICS_URL, ['tree' => $tree->name()]),
         ]);
     }
 
@@ -379,6 +381,7 @@ trait PpdsPagesAdminTrait
 
         $this->saveVisualHidingSettings($body);
         $this->saveFamilyNavigatorSettings($body);
+        $this->ppdsStatisticsSaveSettings($body);
 
         // Réglage « Fiche de renseignement : n° de page guidée » RETIRÉ de
         // l'interface (15 déc. 2026). La préférence PREF_FICHE_PAGE reste

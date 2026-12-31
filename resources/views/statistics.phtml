@@ -1,0 +1,140 @@
+<?php
+
+declare(strict_types=1);
+
+?>
+<h2 class="wt-page-title"><?= e($title) ?></h2>
+<p class="text-muted">Les indicateurs affichés dépendent des droits de connexion et des réglages PPDS.</p>
+
+<?php if (($settings_url ?? '') !== '') : ?>
+  <p><a href="<?= e($settings_url) ?>">Régler les statistiques PPDS</a></p>
+<?php endif; ?>
+
+<?php if ($statistics['cards'] !== []) : ?>
+  <div class="row">
+    <?php foreach ($statistics['cards'] as $card) : ?>
+      <div class="col-sm-6 col-xl-4 mb-3">
+        <div class="card h-100 shadow-sm">
+          <div class="card-body">
+            <h3 class="h6 text-muted"><?= e($card['label']) ?></h3>
+            <p class="display-6 mb-1"><?= e($card['value']) ?></p>
+            <p class="small text-muted mb-0"><?= e($card['detail']) ?></p>
+          </div>
+        </div>
+      </div>
+    <?php endforeach ?>
+  </div>
+<?php endif; ?>
+
+<?php if ($statistics['given_names'] !== [] || $statistics['surnames'] !== []) : ?>
+  <div class="row mt-3">
+    <?php if ($statistics['given_names'] !== []) : ?>
+      <div class="col-md-6 mb-4">
+        <h3 class="h5">Prénoms les plus fréquents</h3>
+        <ul class="list-group">
+          <?php foreach ($statistics['given_names'] as $item) : ?>
+            <li class="list-group-item d-flex justify-content-between align-items-center">
+              <?= e($item['label']) ?>
+              <span class="badge bg-secondary"><?= e($item['value']) ?></span>
+            </li>
+          <?php endforeach ?>
+        </ul>
+      </div>
+    <?php endif; ?>
+    <?php if ($statistics['surnames'] !== []) : ?>
+      <div class="col-md-6 mb-4">
+        <h3 class="h5">Noms de famille les plus fréquents</h3>
+        <ul class="list-group">
+          <?php foreach ($statistics['surnames'] as $item) : ?>
+            <li class="list-group-item d-flex justify-content-between align-items-center">
+              <?= e($item['label']) ?>
+              <span class="badge bg-secondary"><?= e($item['value']) ?></span>
+            </li>
+          <?php endforeach ?>
+        </ul>
+      </div>
+    <?php endif; ?>
+  </div>
+<?php endif; ?>
+
+<?php if ($statistics['calendar'] !== []) : ?>
+  <section class="mt-3">
+    <h3 class="h5">Événements par décennie</h3>
+    <div class="table-responsive">
+      <table class="table table-sm table-striped">
+        <thead>
+          <tr>
+            <th>Décennie</th>
+            <th>Naissances</th>
+            <th>Mariages</th>
+            <th>Décès</th>
+          </tr>
+        </thead>
+        <tbody>
+          <?php foreach ($statistics['calendar'] as $row) : ?>
+            <tr>
+              <td><?= e($row['label']) ?></td>
+              <td><?= e($row['birth']) ?></td>
+              <td><?= e($row['marriage']) ?></td>
+              <td><?= e($row['death']) ?></td>
+            </tr>
+          <?php endforeach ?>
+        </tbody>
+      </table>
+    </div>
+  </section>
+<?php endif; ?>
+
+<?php if ($statistics['health'] !== null) : ?>
+  <?php $health = $statistics['health']; ?>
+  <section class="mt-4">
+    <h3 class="h5">Santé de l’arbre</h3>
+    <p class="text-muted">Ces indicateurs signalent des points à vérifier dans les données. Ils ne constituent pas un diagnostic définitif.</p>
+
+    <?php if ($health['total'] === 0) : ?>
+      <div class="alert alert-info">Aucune fiche visible ne permet de calculer le diagnostic.</div>
+    <?php else : ?>
+      <div class="row">
+        <div class="col-md-6 mb-3">
+          <div class="card h-100">
+            <div class="card-body">
+              <h4 class="h6 text-muted">Fiches complètes</h4>
+              <p class="display-6 mb-1"><?= e($health['complete_rate']) ?> %</p>
+              <p class="small text-muted mb-0">Nom, date de naissance et lieu de naissance renseignés.</p>
+            </div>
+          </div>
+        </div>
+        <div class="col-md-6 mb-3">
+          <div class="card h-100">
+            <div class="card-body">
+              <h4 class="h6 text-muted">Individus sourcés</h4>
+              <p class="display-6 mb-1"><?= e($health['source_rate']) ?> %</p>
+              <p class="small text-muted mb-0">Au moins une citation de source sur la fiche.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="table-responsive">
+        <table class="table table-sm">
+          <tbody>
+            <tr><th>Fiches sans nom</th><td><?= e($health['missing_name']) ?></td></tr>
+            <tr><th>Fiches sans date de naissance</th><td><?= e($health['missing_birth_date']) ?></td></tr>
+            <tr><th>Fiches sans lieu de naissance</th><td><?= e($health['missing_birth_place']) ?></td></tr>
+            <tr><th>Individus isolés</th><td><?= e($health['isolated']) ?></td></tr>
+            <tr><th>Groupes de doublons possibles</th><td><?= e($health['duplicates']) ?></td></tr>
+            <tr><th>Décès avant la naissance</th><td><?= e($health['death_before_birth']) ?></td></tr>
+            <tr><th>Mariages avant la naissance d’un époux</th><td><?= e($health['marriage_before_birth']) ?></td></tr>
+            <tr><th>Familles avec un parent né après son enfant</th><td><?= e($health['parent_after_child']) ?></td></tr>
+            <tr><th>Naissances rapprochées à vérifier</th><td><?= e($health['close_births']) ?></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="small text-muted">Les doublons possibles et les naissances rapprochées doivent être vérifiés manuellement ; ces derniers peuvent correspondre à des naissances multiples.</p>
+    <?php endif; ?>
+  </section>
+<?php endif; ?>
+
+<?php if ($statistics['cards'] === [] && $statistics['given_names'] === [] && $statistics['surnames'] === [] && $statistics['calendar'] === [] && $statistics['health'] === null) : ?>
+  <div class="alert alert-info">Aucune statistique n’est visible avec vos droits. Un administrateur peut modifier les réglages PPDS.</div>
+<?php endif; ?>
