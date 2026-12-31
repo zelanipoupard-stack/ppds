@@ -214,6 +214,7 @@ trait PpdsPagesAdminTrait
                 ? I18N::translate('Réglages du site') . ' — PPDS'
                 : I18N::translate('Pages guidées') . ' — PPDS',
             'tree'          => $tree,
+            'module_admin_url' => route('module', ['module' => $this->name(), 'action' => 'Admin']),
             'pages'         => $pages,
             'edit'          => $edit,
             'edit_page'     => $edit_page,
