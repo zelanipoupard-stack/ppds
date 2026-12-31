@@ -74,6 +74,33 @@ use Fisharebest\Webtrees\I18N;
     </div>
   </fieldset>
 
+  <fieldset class="card card-body mb-4 border-secondary">
+    <legend class="h6 text-secondary">Masquage visuel pour les visiteurs</legend>
+    <input type="hidden" name="privacy_settings" value="1">
+    <div class="form-check mb-3">
+      <input class="form-check-input" type="checkbox" id="ppds-visual-hide-enabled" name="hide_relatives_enabled" value="1" <?= $visual_hide_enabled === '1' ? 'checked' : '' ?>>
+      <label class="form-check-label" for="ppds-visual-hide-enabled">Activer le masquage visuel pour les visiteurs non connectés</label>
+    </div>
+    <div class="ms-4">
+      <div class="form-check mb-2">
+        <input class="form-check-input" type="checkbox" id="ppds-visual-hide-relation-facts" name="hide_relation_facts" value="1" <?= $visual_hide_relation_facts === '1' ? 'checked' : '' ?>>
+        <label class="form-check-label" for="ppds-visual-hide-relation-facts">Masquer les faits de parenté</label>
+      </div>
+      <div class="form-check mb-2">
+        <input class="form-check-input" type="checkbox" id="ppds-visual-hide-show-relatives" name="hide_show_relatives" value="1" <?= $visual_hide_show_relatives === '1' ? 'checked' : '' ?>>
+        <label class="form-check-label" for="ppds-visual-hide-show-relatives">Masquer la case d’affichage des parents</label>
+      </div>
+      <div class="form-check mb-2">
+        <input class="form-check-input" type="checkbox" id="ppds-visual-hide-header-search" name="hide_header_search" value="1" <?= $visual_hide_header_search === '1' ? 'checked' : '' ?>>
+        <label class="form-check-label" for="ppds-visual-hide-header-search">Masquer la recherche d’en-tête</label>
+      </div>
+    </div>
+    <p class="small text-muted mt-3">Les utilisateurs connectés ne sont pas affectés. Chaque option peut être activée ou désactivée séparément.</p>
+    <div class="alert alert-warning mb-0">
+      <strong>Limite :</strong> ce masquage est uniquement visuel. Les informations peuvent rester présentes dans le code HTML et ne sont pas protégées côté serveur.
+    </div>
+  </fieldset>
+
   <button type="submit" class="btn btn-primary">Enregistrer</button>
   <a class="btn btn-outline-secondary" href="<?= e($list_url) ?>">← Pages guidées</a>
 </form>
