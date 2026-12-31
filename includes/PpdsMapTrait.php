@@ -20,6 +20,7 @@ trait PpdsMapTrait
     {
         $default_mode = $this->getBlockSetting($block_id, 'mode', self::DEFAULT_MODE);
         $mode_parameter = 'ppds_map_mode_' . $block_id;
+        $series_parameter = 'ppds_map_series_' . $block_id;
         $requested_mode = $_GET[$mode_parameter] ?? null;
         $mode = is_string($requested_mode) && in_array($requested_mode, ['sosa', 'branches', 'both'], true)
             ? $requested_mode
@@ -29,7 +30,7 @@ trait PpdsMapTrait
             $mode = self::DEFAULT_MODE;
         }
 
-        $mode_selector = $this->mapModeSelector($mode, $mode_parameter);
+        $mode_selector = $this->mapModeSelector($mode, $mode_parameter, $series_parameter);
         $height      = max(240, (int) $this->getBlockSetting($block_id, 'height', self::DEFAULT_HEIGHT));
         $generations = self::GENERATIONS;
         $access_level = Auth::check() ? null : Auth::PRIV_HIDE;
@@ -111,6 +112,7 @@ trait PpdsMapTrait
                 $sosa = $this->sosaAncestors($racine_carte, $generations, $access_level);
 
                 $series[] = [
+                    'id'     => 'sosa',
                     'prefix' => 'Ancêtres de ',
                     'name'   => $this->displayName($racine_carte, $access_level),
                     'color'  => self::SOSA_COLOR,
@@ -136,6 +138,7 @@ trait PpdsMapTrait
                 $ancestor = $this->paternalFounder($sosa_people[$number], $access_level);
 
                 $series[] = [
+                    'id'     => 'branch-' . $number,
                     'prefix' => 'Descendants de ',
                     'name'   => $this->mapPersonIsHidden($ancestor, $access_level)
                         ? 'Confidentiel'
@@ -160,6 +163,26 @@ trait PpdsMapTrait
             $series,
             static fn (array $item): bool => $item['people'] !== []
         ));
+
+        $all_series = $series;
+        $selected_series = $_GET[$series_parameter] ?? '';
+
+        if (!is_string($selected_series)) {
+            $selected_series = '';
+        }
+
+        if ($selected_series !== '') {
+            $filtered_series = array_values(array_filter(
+                $series,
+                static fn (array $item): bool => ($item['id'] ?? '') === $selected_series
+            ));
+
+            if ($filtered_series === []) {
+                $selected_series = '';
+            } else {
+                $series = $filtered_series;
+            }
+        }
 
         $places      = [];
         $facts_total = 0;
@@ -234,10 +257,10 @@ trait PpdsMapTrait
         // Les ancêtres Sosa sont dessinés en dernier, donc au premier plan.
         usort($places, static fn (array $a, array $b): int => (int) $a['sosa'] <=> (int) $b['sosa']);
 
-        return $mode_selector . $this->mapHtml($block_id, $height, $places, $series, $facts_total, $debug, $access_level);
+        return $mode_selector . $this->mapHtml($block_id, $height, $places, $all_series, $facts_total, $debug, $access_level, $selected_series);
     }
 
-    private function mapModeSelector(string $mode, string $parameter): string
+    private function mapModeSelector(string $mode, string $parameter, string $series_parameter): string
     {
         $options = [
             'sosa' => 'Ancêtres Sosa',
@@ -245,17 +268,13 @@ trait PpdsMapTrait
             'both' => 'Les deux',
         ];
         $query = $_GET;
-        $path = (string) parse_url($_SERVER['REQUEST_URI'] ?? '/index.php', PHP_URL_PATH);
-
-        if ($path === '' || $path[0] !== '/' || str_starts_with($path, '//')) {
-            $path = '/index.php';
-        }
+        unset($query[$series_parameter]);
 
         $buttons = '';
 
         foreach ($options as $value => $label) {
             $query[$parameter] = $value;
-            $url = $path . '?' . http_build_query($query, '', '&', PHP_QUERY_RFC3986);
+            $url = $this->mapUrl($query);
             $class = $value === $mode ? 'btn-primary' : 'btn-outline-secondary';
 
             $buttons .= '<a class="btn btn-sm ' . $class . '" href="' . e($url) . '"'
@@ -267,6 +286,17 @@ trait PpdsMapTrait
             . '<div class="btn-group btn-group-sm mt-1" role="group" aria-label="Population cartographiée">'
             . $buttons
             . '</div></div>';
+    }
+
+    private function mapUrl(array $query): string
+    {
+        $path = (string) parse_url($_SERVER['REQUEST_URI'] ?? '/index.php', PHP_URL_PATH);
+
+        if ($path === '' || $path[0] !== '/' || str_starts_with($path, '//')) {
+            $path = '/index.php';
+        }
+
+        return $path . '?' . http_build_query($query, '', '&', PHP_QUERY_RFC3986);
     }
 
     private function mapPersonIsHidden(Individual $person, int|null $access_level): bool
@@ -489,10 +519,10 @@ trait PpdsMapTrait
      * @param list<array<string,mixed>> $places
      * @param list<array<string,mixed>> $series
      */
-    private function mapHtml(int $block_id, int $height, array $places, array $series, int $facts_total, string $debug, int|null $access_level = null): string
+    private function mapHtml(int $block_id, int $height, array $places, array $series, int $facts_total, string $debug, int|null $access_level = null, string $selected_series = ''): string
     {
         $map_id = 'ppds-map-' . $block_id;
-        $legend = $this->legendHtml($series, $facts_total, $access_level);
+        $legend = $this->legendHtml($series, $facts_total, $access_level, $block_id, $selected_series);
 
         if ($places === []) {
             $is_member = $access_level === null ? Auth::check() : false;
@@ -604,7 +634,7 @@ HTML;
      *
      * @param list<array<string,mixed>> $series
      */
-    private function legendHtml(array $series, int $facts_total, int|null $access_level = null): string
+    private function legendHtml(array $series, int $facts_total, int|null $access_level = null, int $block_id = 0, string $selected_series = ''): string
     {
         if ($series === []) {
             return '';
@@ -613,6 +643,14 @@ HTML;
         $guest         = $access_level !== null ? true : !Auth::check();
         $complete_data = $access_level !== null;
         $items = '';
+        $series_parameter = 'ppds_map_series_' . $block_id;
+        $reset = '';
+
+        if ($selected_series !== '' && $block_id > 0) {
+            $reset_query = $_GET;
+            unset($reset_query[$series_parameter]);
+            $reset = '<a class="btn btn-sm btn-outline-secondary mb-2" href="' . e($this->mapUrl($reset_query)) . '">Tous</a>';
+        }
 
         foreach ($series as $s) {
             if ($guest && $complete_data) {
@@ -626,23 +664,35 @@ HTML;
                 $label = e($s['prefix']) . '<a href="' . e($s['url']) . '">' . e($s['name']) . '</a>';
             }
 
+            $badge = '<span class="badge ppds-badge" style="background-color:' . e($s['color']) . '">&nbsp;</span>';
+
+            if ($block_id > 0 && ($s['id'] ?? '') !== '') {
+                $series_query = $_GET;
+                $series_query[$series_parameter] = $s['id'];
+                $badge = '<a class="badge ppds-badge ppds-badge-link" href="' . e($this->mapUrl($series_query)) . '" style="background-color:' . e($s['color']) . '" title="Afficher cette série sur la carte"'
+                    . ($selected_series === $s['id'] ? ' aria-current="true"' : '') . '>&nbsp;</a>';
+            }
+
             $items .= sprintf(
                 '<li class="ppds-legend-item">'
-                . '<span class="badge ppds-badge" style="background-color:%s">&nbsp;</span> '
+                . '%s '
                 . '<span class="ppds-label">%s <span class="text-muted">(%d)</span></span></li>',
-                e($s['color']),
+                $badge,
                 $label,
                 count($s['people'])
             );
         }
 
         return '<div class="ppds-legend mt-2">'
+            . $reset
             . '<ul class="list-unstyled mb-0">' . $items . '</ul>'
             . '<div>' . sprintf('%d événement(s) géolocalisé(s).', $facts_total) . '</div>'
             . '</div>'
             . '<style>'
             . '.ppds-legend-item{display:flex;align-items:center;gap:.4rem;margin-bottom:.3rem;min-width:0;}'
             . '.ppds-badge{width:12px;height:12px;border:1px solid rgba(0,0,0,.25);padding:0;vertical-align:middle;flex:0 0 auto;}'
+            . '.ppds-badge-link{display:inline-block;cursor:pointer;}'
+            . '.ppds-badge-link[aria-current="true"]{outline:2px solid #333;outline-offset:1px;}'
             . '.ppds-label{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.9rem;}'
             . '.ppds-legend-item a{font-size:.9rem;}'
             . '.ppds-confidential{font-size:.9rem;cursor:help;}'
