@@ -755,7 +755,7 @@ HTML;
             . '.ppds-map-info-summary{display:inline-flex;align-items:center;justify-content:center;width:1.25rem;height:1.25rem;border:1px solid #777;border-radius:50%;cursor:pointer;list-style:none;font-size:.8rem;font-weight:bold;line-height:1;}'
             . '.ppds-map-info-summary::-webkit-details-marker{display:none;}'
             . '.ppds-map-info[open] .ppds-map-info-summary{background:#333;color:#fff;border-color:#333;}'
-            . '.ppds-map-info-popup{position:absolute;left:0;top:1.6rem;z-index:1000;width:22rem;max-width:80vw;padding:.6rem;background:#fff;border:1px solid #bbb;border-radius:.25rem;box-shadow:0 .2rem .6rem rgba(0,0,0,.2);font-size:.85rem;font-weight:normal;}'
+            . '.ppds-map-info-popup{position:absolute;left:auto;right:0;top:1.6rem;z-index:1000;width:22rem;max-width:80vw;padding:.6rem;background:#fff;border:1px solid #bbb;border-radius:.25rem;box-shadow:0 .2rem .6rem rgba(0,0,0,.2);font-size:.85rem;font-weight:normal;}'
             . '.ppds-label{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.9rem;}'
             . '.ppds-legend-item a{font-size:.9rem;}'
             . '.ppds-confidential{font-size:.9rem;cursor:help;}'
