@@ -6,6 +6,8 @@ Module tout-en-un pour **webtrees 2.2.6** (PHP 8.3 ou supérieur).
 
 ## Téléchargement
 
+**Version actuelle : 1.0.0.**
+
 Depuis le dépôt GitHub, utilisez **Code → Download ZIP**, puis extrayez l’archive. Le dossier à installer est `ppds/`.
 
 ## Fonctionnalités
