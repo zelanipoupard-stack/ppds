@@ -10,6 +10,7 @@ use Fisharebest\Webtrees\Http\Exceptions\HttpAccessDeniedException;
 use Fisharebest\Webtrees\Http\Exceptions\HttpNotFoundException;
 use Fisharebest\Webtrees\Http\RequestHandlers\LoginPage;
 use Fisharebest\Webtrees\Registry;
+use Fisharebest\Webtrees\Site;
 use Fisharebest\Webtrees\Tree;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\UploadedFileInterface;
@@ -49,6 +50,7 @@ trait PpdsPagesAdminTrait
 
         $pages_admin_url = $this->ppdsUrl(self::ROUTE_PAGES_URL, ['tree' => $tree->name()]);
         $settings_url = $this->ppdsUrl(self::PPDS_ROUTE_SETTINGS_URL, ['tree' => $tree->name()]);
+        $appearance_url = $this->ppdsUrl(self::PPDS_ROUTE_APPEARANCE_URL, ['tree' => $tree->name()]);
 
         $this->layout = 'layouts/administration';
 
@@ -58,6 +60,7 @@ trait PpdsPagesAdminTrait
             'tree'                   => $tree,
             'pages_admin_url'        => $pages_admin_url,
             'settings_url'           => $settings_url,
+            'appearance_url'         => $appearance_url,
             'ppds_diag_script_name'  => (string) ($_SERVER['SCRIPT_NAME'] ?? '(non défini)'),
             'ppds_diag_base_path'    => $this->webtreesBasePath(),
             'ppds_diag_route'        => self::ROUTE_PAGES_URL,
@@ -155,6 +158,95 @@ trait PpdsPagesAdminTrait
             'page_title' => $page['title'],
             'page_body'  => $page['body'],
         ]);
+    }
+
+    private function appearanceAdminShow(ServerRequestInterface $request): ResponseInterface
+    {
+        if (!Auth::isAdmin()) {
+            throw new HttpAccessDeniedException();
+        }
+
+        $tree = $request->getAttribute('tree');
+
+        if (!$tree instanceof Tree) {
+            $tree = Registry::container()->get(\Fisharebest\Webtrees\Services\TreeService::class)->all()->first();
+        }
+
+        $palettes = $this->fwPalettes();
+        $preview = [];
+
+        foreach (array_keys($palettes) as $palette) {
+            $preview[$palette] = $this->fwPreviewColors($palette);
+        }
+
+        $this->layout = 'layouts/administration';
+
+        return $this->viewResponse($this->name() . '::appearance', [
+            'title' => 'Apparence du site — PPDS',
+            'tree' => $tree,
+            'module_admin_url' => route('module', ['module' => $this->name(), 'action' => 'Admin']),
+            'post_url' => $this->ppdsUrl(self::PPDS_ROUTE_APPEARANCE_URL, ['tree' => $tree->name()]),
+            'palettes' => $palettes,
+            'palette' => $this->publicPalette(),
+            'colors' => $this->publicColors(),
+            'preview' => $preview,
+        ]);
+    }
+
+    private function appearanceAdminSave(ServerRequestInterface $request): ResponseInterface
+    {
+        if (!Auth::isAdmin()) {
+            throw new HttpAccessDeniedException();
+        }
+
+        $tree = $request->getAttribute('tree');
+
+        if (!$tree instanceof Tree) {
+            $tree = Registry::container()->get(\Fisharebest\Webtrees\Services\TreeService::class)->all()->first();
+        }
+
+        $body = (array) ($request->getParsedBody() ?? []);
+        $url = $this->ppdsUrl(self::PPDS_ROUTE_APPEARANCE_URL, ['tree' => $tree->name()]);
+
+        if (array_key_exists('reset', $body)) {
+            $this->setPreference(self::PREF_PUBLIC_PALETTE, self::FW_PALETTE_DEFAULT);
+            $this->setPreference(self::PREF_PUBLIC_COLORS, '');
+            Site::setPreference('FA_DEFAULT_PALETTE', self::FW_PALETTE_DEFAULT);
+            FlashMessages::addMessage('Le thème public a été réinitialisé en Sepia.', 'success');
+
+            return redirect($url);
+        }
+
+        $palette = (string) ($body['palette'] ?? self::FW_PALETTE_DEFAULT);
+
+        if (!isset($this->fwPalettes()[$palette])) {
+            FlashMessages::addMessage('Palette inconnue : Sepia a été appliqué.', 'danger');
+            $palette = self::FW_PALETTE_DEFAULT;
+        }
+
+        if ($palette === 'custom') {
+            $colors = $this->publicColors();
+
+            foreach (array_keys($colors) as $key) {
+                $value = strtoupper((string) ($body['color_' . $key] ?? ''));
+
+                if (preg_match('/^#[0-9A-F]{6}$/', $value) !== 1) {
+                    FlashMessages::addMessage('Couleurs : chaque couleur doit être un code hexadécimal valide, par exemple #1d4ed8.', 'danger');
+
+                    return redirect($url);
+                }
+
+                $colors[$key] = $value;
+            }
+
+            $this->setPreference(self::PREF_PUBLIC_COLORS, json_encode($colors, JSON_THROW_ON_ERROR));
+        }
+
+        $this->setPreference(self::PREF_PUBLIC_PALETTE, $palette);
+        Site::setPreference('FA_DEFAULT_PALETTE', $palette);
+        FlashMessages::addMessage('Le thème public a été enregistré.', 'success');
+
+        return redirect($url);
     }
 
     /**

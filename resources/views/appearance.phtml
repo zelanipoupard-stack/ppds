@@ -1,0 +1,123 @@
+<?php
+use Fisharebest\Webtrees\Http\RequestHandlers\ControlPanel;
+use Fisharebest\Webtrees\Http\RequestHandlers\ModulesAllPage;
+use Fisharebest\Webtrees\I18N;
+
+$color_fields = [
+    'background' => 'Fond de la page',
+    'card' => 'Cartes et en-tête',
+    'text' => 'Texte',
+    'primary' => 'Titres et accents',
+    'link' => 'Liens',
+    'button' => 'Boutons',
+    'border' => 'Bords et tableaux',
+];
+?>
+<?= view('components/breadcrumbs', ['links' => [
+    route(ControlPanel::class) => I18N::translate('Control panel'),
+    route(ModulesAllPage::class) => I18N::translate('Modules'),
+    $module_admin_url => $title,
+]]) ?>
+<h2><?= e($title) ?></h2>
+<p class="small text-muted">Ces réglages modifient uniquement le thème public du site. L’administration conserve son apparence.</p>
+
+<form method="post" action="<?= e($post_url) ?>" class="ppds-appearance">
+  <?= csrf_field() ?>
+
+  <fieldset class="card card-body mb-4 border-secondary">
+    <legend class="h6 text-secondary">Palette du site public</legend>
+    <div class="mb-3" style="max-width:32rem;">
+      <label for="ppds-palette" class="form-label">Palette</label>
+      <select class="form-select" id="ppds-palette" name="palette">
+        <?php foreach ($palettes as $value => $label) : ?>
+          <option value="<?= e($value) ?>" <?= $palette === $value ? 'selected' : '' ?>><?= e($label) ?></option>
+        <?php endforeach; ?>
+      </select>
+    </div>
+
+    <div id="ppds-custom-colors" class="row">
+      <?php foreach ($color_fields as $key => $label) : ?>
+        <div class="col-sm-6 col-lg-4 mb-3">
+          <label for="ppds-color-<?= e($key) ?>" class="form-label"><?= e($label) ?></label>
+          <input type="color" class="form-control form-control-color" id="ppds-color-<?= e($key) ?>" name="color_<?= e($key) ?>" value="<?= e($colors[$key]) ?>">
+        </div>
+      <?php endforeach; ?>
+    </div>
+  </fieldset>
+
+  <div class="card card-body mb-4">
+    <h3 class="h6">Aperçu du thème public</h3>
+    <div id="ppds-preview" class="p-3 border rounded">
+      <h4 class="ppds-preview-title">Titre d’exemple</h4>
+      <div class="ppds-preview-card p-3 border rounded">
+        <p>Texte d’exemple avec un <span class="ppds-preview-link">lien</span>.</p>
+        <button type="button" class="btn btn-sm ppds-preview-button">Bouton</button>
+      </div>
+    </div>
+  </div>
+
+  <button type="submit" class="btn btn-primary">Enregistrer</button>
+  <button type="submit" class="btn btn-outline-danger" name="reset" value="1" formnovalidate>Réinitialiser en Sepia</button>
+  <a class="btn btn-outline-secondary" href="<?= e($module_admin_url) ?>">← PPDS — Préférences</a>
+</form>
+
+<script>
+(function () {
+  var palette = document.getElementById('ppds-palette');
+  var custom = document.getElementById('ppds-custom-colors');
+  var preview = document.getElementById('ppds-preview');
+
+  if (!palette || !custom || !preview) { return; }
+
+  var previews = <?= json_encode($preview, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
+  var keys = <?= json_encode(array_keys($color_fields), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
+
+  function isDark(hex) {
+    var value = hex.replace('#', '');
+    var r = parseInt(value.substring(0, 2), 16);
+    var g = parseInt(value.substring(2, 4), 16);
+    var b = parseInt(value.substring(4, 6), 16);
+
+    return (0.299 * r + 0.587 * g + 0.114 * b) < 128;
+  }
+
+  function selectedColors() {
+    if (palette.value !== 'custom') { return previews[palette.value]; }
+
+    var colors = {};
+    keys.forEach(function (key) {
+      var input = document.getElementById('ppds-color-' + key);
+      colors[key] = input ? input.value : previews.custom[key];
+    });
+    colors.buttonText = isDark(colors.button) ? '#ffffff' : '#1f2937';
+
+    return colors;
+  }
+
+  function update() {
+    var colors = selectedColors();
+    custom.style.display = palette.value === 'custom' ? '' : 'none';
+    preview.style.backgroundColor = colors.background;
+    preview.style.color = colors.text;
+    preview.style.borderColor = colors.border;
+    preview.querySelector('.ppds-preview-title').style.color = colors.primary;
+
+    var card = preview.querySelector('.ppds-preview-card');
+    card.style.backgroundColor = colors.card;
+    card.style.borderColor = colors.border;
+    preview.querySelector('.ppds-preview-link').style.color = colors.link;
+
+    var button = preview.querySelector('.ppds-preview-button');
+    button.style.backgroundColor = colors.button;
+    button.style.borderColor = colors.button;
+    button.style.color = colors.buttonText;
+  }
+
+  palette.addEventListener('change', update);
+  keys.forEach(function (key) {
+    var input = document.getElementById('ppds-color-' + key);
+    if (input) { input.addEventListener('input', update); }
+  });
+  update();
+})();
+</script>
