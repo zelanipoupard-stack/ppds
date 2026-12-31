@@ -18,7 +18,18 @@ trait PpdsMapTrait
 
     private function mapSection(Tree $tree, int $block_id): string
     {
-        $mode        = $this->getBlockSetting($block_id, 'mode', self::DEFAULT_MODE);
+        $default_mode = $this->getBlockSetting($block_id, 'mode', self::DEFAULT_MODE);
+        $mode_parameter = 'ppds_map_mode_' . $block_id;
+        $requested_mode = $_GET[$mode_parameter] ?? null;
+        $mode = is_string($requested_mode) && in_array($requested_mode, ['sosa', 'branches', 'both'], true)
+            ? $requested_mode
+            : $default_mode;
+
+        if (!in_array($mode, ['sosa', 'branches', 'both'], true)) {
+            $mode = self::DEFAULT_MODE;
+        }
+
+        $mode_selector = $this->mapModeSelector($mode, $mode_parameter);
         $height      = max(240, (int) $this->getBlockSetting($block_id, 'height', self::DEFAULT_HEIGHT));
         $generations = self::GENERATIONS;
         $access_level = Auth::check() ? null : Auth::PRIV_HIDE;
@@ -84,10 +95,10 @@ trait PpdsMapTrait
                     ? 'La carte de dispersion ne contient aucune donnée géolocalisée pour le moment.'
                     : 'La carte de dispersion ne contient aucune donnée publique pour le moment.';
 
-                return '<div class="alert alert-info m-2">' . $message . '</div>';
+                return $mode_selector . '<div class="alert alert-info m-2">' . $message . '</div>';
             }
 
-            return '<div class="alert alert-warning m-2">'
+            return $mode_selector . '<div class="alert alert-warning m-2">'
                 . 'La racine de la carte est l’individu par défaut de l’arbre : il est introuvable ou non visible. Vérifiez-le dans les préférences de l’arbre ('
                 . $this->treePreferencesLink($tree) . ').</div>';
         }
@@ -223,7 +234,39 @@ trait PpdsMapTrait
         // Les ancêtres Sosa sont dessinés en dernier, donc au premier plan.
         usort($places, static fn (array $a, array $b): int => (int) $a['sosa'] <=> (int) $b['sosa']);
 
-        return $this->mapHtml($block_id, $height, $places, $series, $facts_total, $debug, $access_level);
+        return $mode_selector . $this->mapHtml($block_id, $height, $places, $series, $facts_total, $debug, $access_level);
+    }
+
+    private function mapModeSelector(string $mode, string $parameter): string
+    {
+        $options = [
+            'sosa' => 'Ancêtres Sosa',
+            'branches' => 'Descendants des branches',
+            'both' => 'Les deux',
+        ];
+        $query = $_GET;
+        $path = (string) parse_url($_SERVER['REQUEST_URI'] ?? '/index.php', PHP_URL_PATH);
+
+        if ($path === '' || $path[0] !== '/' || str_starts_with($path, '//')) {
+            $path = '/index.php';
+        }
+
+        $buttons = '';
+
+        foreach ($options as $value => $label) {
+            $query[$parameter] = $value;
+            $url = $path . '?' . http_build_query($query, '', '&', PHP_QUERY_RFC3986);
+            $class = $value === $mode ? 'btn-primary' : 'btn-outline-secondary';
+
+            $buttons .= '<a class="btn btn-sm ' . $class . '" href="' . e($url) . '"'
+                . ($value === $mode ? ' aria-current="true"' : '') . '>' . e($label) . '</a>';
+        }
+
+        return '<div class="ppds-map-modes mb-2">'
+            . '<strong>Population cartographiée :</strong>'
+            . '<div class="btn-group btn-group-sm mt-1" role="group" aria-label="Population cartographiée">'
+            . $buttons
+            . '</div></div>';
     }
 
     private function mapPersonIsHidden(Individual $person, int|null $access_level): bool
