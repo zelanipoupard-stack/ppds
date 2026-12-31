@@ -215,6 +215,25 @@ trait PpdsAnnuaireContactTrait
         return $gedcom;
     }
 
+    private function sortAnnuaireRows(array $rows): array
+    {
+        $compare = I18N::comparator();
+
+        usort($rows, static function (array $a, array $b) use ($compare): int {
+            foreach ($a['sort'] as $index => $value) {
+                $comparison = $compare($value, $b['sort'][$index] ?? '');
+
+                if ($comparison !== 0) {
+                    return $comparison;
+                }
+            }
+
+            return strcmp($a['xref'], $b['xref']);
+        });
+
+        return $rows;
+    }
+
     /**
      * @return array{0: array<int,array<string,mixed>>, 1: int}
      */
@@ -288,9 +307,9 @@ trait PpdsAnnuaireContactTrait
             ];
 
             if ($contact['phone'] === '' && $contact['email'] === '' && $contact['addr'] === '') {
-                $without[$xref] = ['sort' => $nm['surn'] . ' ' . $nm['givn'], 'cell' => $cell];
+                $without[$xref] = ['sort' => [$nm['surn'], $nm['givn']], 'xref' => $xref, 'cell' => $cell];
             } else {
-                $with[$xref] = ['sort' => $nm['surn'] . ' ' . $nm['givn'], 'cell' => $cell];
+                $with[$xref] = ['sort' => [$nm['surn'], $nm['givn']], 'xref' => $xref, 'cell' => $cell];
             }
         }
 
@@ -299,7 +318,7 @@ trait PpdsAnnuaireContactTrait
         if ($mode === 'missing') {
             $rows = array_values($without);
 
-            usort($rows, static fn (array $a, array $b): int => strcasecmp($a['sort'], $b['sort']));
+            $rows = $this->sortAnnuaireRows($rows);
 
             return [$rows, count($with) + count($without)];
         }
@@ -329,12 +348,13 @@ trait PpdsAnnuaireContactTrait
                 }
 
                 $rows[] = [
-                    'sort'    => $with[$husb]['sort'],
+                    'sort'    => array_merge($with[$husb]['sort'], $with[$wife]['sort']),
+                    'xref'    => $husb . '|' . $wife,
                     'members' => [$with[$husb]['cell'], $with[$wife]['cell']],
                 ];
             }
 
-            usort($rows, static fn (array $a, array $b): int => strcasecmp($a['sort'], $b['sort']));
+            $rows = $this->sortAnnuaireRows($rows);
 
             return [$rows, count($with) + count($without)];
         }
@@ -343,7 +363,7 @@ trait PpdsAnnuaireContactTrait
 
         $rows = array_values($with);
 
-        usort($rows, static fn (array $a, array $b): int => strcasecmp($a['sort'], $b['sort']));
+        $rows = $this->sortAnnuaireRows($rows);
 
         return [$rows, count($with) + count($without)];
     }
