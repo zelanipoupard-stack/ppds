@@ -64,25 +64,71 @@ unset($theme);
 $visible_themes = array_filter($themes, static fn (array $theme): bool => trim($theme['content']) !== '');
 ?>
 <style>
-  .ppds-stat-title { display: flex; align-items: center; gap: .4rem; }
-  .ppds-stat-note { position: relative; display: inline-block; }
-  .ppds-stat-note > summary { display: inline-flex; align-items: center; justify-content: center; width: 1.5rem; height: 1.5rem; border: 1px solid #6c757d; border-radius: 50%; cursor: pointer; list-style: none; font-size: .85rem; font-weight: 700; }
-  .ppds-stat-note > summary::-webkit-details-marker { display: none; }
-  .ppds-stat-note-content { position: absolute; z-index: 1050; top: calc(100% + .35rem); left: 0; width: 22rem; max-width: 80vw; padding: .75rem; background: #fff; color: #212529; border: 1px solid #adb5bd; border-radius: .375rem; box-shadow: 0 .25rem .75rem rgba(0, 0, 0, .2); }
-  .ppds-stat-tabs { flex-wrap: wrap; }
-  .ppds-statistics-heat td { min-width: 2.5rem; text-align: center; }
-  .ppds-heat-0 { background: #f1f3f5; }
-  .ppds-heat-1 { background: #dbeafe; }
-  .ppds-heat-2 { background: #93c5fd; }
-  .ppds-heat-3 { background: #3b82f6; color: #fff; }
-  .ppds-heat-4 { background: #1d4ed8; color: #fff; }
-  .ppds-bar-row { display: grid; grid-template-columns: minmax(7rem, 1fr) 2fr auto; gap: .5rem; align-items: center; margin-bottom: .45rem; }
-  .ppds-bar-track { display: block; height: .75rem; overflow: hidden; background: #e9ecef; border-radius: 1rem; }
-  .ppds-bar-fill { display: block; height: 100%; background: #0d6efd; }
-  .ppds-bar-value { min-width: 2rem; text-align: right; }
-  .ppds-generation-count { min-width: 9rem; }
-  .ppds-generation-count .ppds-bar-track { margin-bottom: .25rem; }
+  .ppds-statistics {
+    --bg-card: #fffdf8;
+    --bg-accent: #f3efe6;
+    --primary: #4a6b53;
+    --secondary: #c98a4b;
+    --text: #2e2a27;
+    --border: #e3dac9;
+    max-width: 1000px;
+    margin: 20px auto;
+    color: var(--text);
+    line-height: 1.6;
+  }
+  .ppds-statistics *,
+  .ppds-statistics *::before,
+  .ppds-statistics *::after { box-sizing: border-box; }
+  .ppds-statistics h2,
+  .ppds-statistics h3,
+  .ppds-statistics h4 { color: var(--primary); }
+  .ppds-statistics h2 { padding-bottom: 9px; border-bottom: 2px solid var(--border); }
+  .ppds-statistics .ppds-stat-title { display: flex; align-items: center; gap: .5rem; margin-bottom: .75rem; }
+  .ppds-statistics .ppds-stat-title h3,
+  .ppds-statistics .ppds-stat-title h4 { display: inline-block; margin: 0; padding: 5px 14px; border: 1px solid var(--border); border-radius: 999px; background: var(--bg-accent); }
+  .ppds-statistics section { background: var(--bg-card); border: 1px solid var(--border); border-radius: 16px; padding: 20px; margin-bottom: 22px; box-shadow: 0 4px 14px rgba(0, 0, 0, .04); }
+  .ppds-statistics .ppds-stat-hero { background: linear-gradient(135deg, var(--bg-accent), var(--bg-card)); border-left: 5px solid var(--primary); }
+  .ppds-statistics .card { background: #fff; border: 1px solid var(--border); border-radius: 14px; box-shadow: 0 2px 8px rgba(0, 0, 0, .03); }
+  .ppds-statistics .card .display-6,
+  .ppds-statistics .card .h4 { color: var(--primary); }
+  .ppds-statistics .card h4 { color: var(--text); }
+  .ppds-statistics .table { color: var(--text); }
+  .ppds-statistics .table th { color: var(--primary); border-color: var(--border); }
+  .ppds-statistics .table td { border-color: var(--border); }
+  .ppds-statistics .table-striped tbody tr:nth-of-type(odd) { background: var(--bg-accent); }
+  .ppds-statistics .list-group-item { background: #fff; border-color: var(--border); }
+  .ppds-statistics .badge.bg-secondary { background-color: var(--secondary) !important; color: #fff; }
+  .ppds-statistics .nav-tabs { flex-wrap: wrap; gap: .25rem; padding: .5rem; background: var(--bg-accent); border: 1px solid var(--border); border-radius: 12px; }
+  .ppds-statistics .nav-tabs .nav-link { color: var(--primary); border: 1px solid transparent; border-radius: 999px; }
+  .ppds-statistics .nav-tabs .nav-link:hover { color: var(--secondary); border-color: var(--border); }
+  .ppds-statistics .nav-tabs .nav-link.active { color: #fff; background: var(--primary); border-color: var(--primary); }
+  .ppds-statistics a { color: var(--primary); font-weight: 600; }
+  .ppds-statistics a:hover { color: var(--secondary); }
+  .ppds-statistics .ppds-stat-note { position: relative; display: inline-block; }
+  .ppds-statistics .ppds-stat-note > summary { display: inline-flex; align-items: center; justify-content: center; width: 1.5rem; height: 1.5rem; border: 1px solid var(--primary); border-radius: 50%; cursor: pointer; list-style: none; font-size: .85rem; font-weight: 700; color: var(--primary); background: var(--bg-card); }
+  .ppds-statistics .ppds-stat-note > summary::-webkit-details-marker { display: none; }
+  .ppds-statistics .ppds-stat-note-content { position: absolute; z-index: 1050; top: calc(100% + .35rem); left: 0; width: 22rem; max-width: 80vw; padding: .75rem; background: var(--bg-card); color: var(--text); border: 1px solid var(--border); border-left: 4px solid var(--secondary); border-radius: 10px; box-shadow: 0 .25rem .75rem rgba(0, 0, 0, .2); }
+  .ppds-statistics .alert-info { background: var(--bg-accent); color: var(--text); border-color: var(--border); }
+  .ppds-statistics .ppds-statistics-heat td { min-width: 2.5rem; text-align: center; }
+  .ppds-statistics .ppds-heat-0 { background: #f1f3f5; }
+  .ppds-statistics .ppds-heat-1 { background: #e7efe7; }
+  .ppds-statistics .ppds-heat-2 { background: #b7cdb7; }
+  .ppds-statistics .ppds-heat-3 { background: #7da57d; color: #fff; }
+  .ppds-statistics .ppds-heat-4 { background: var(--primary); color: #fff; }
+  .ppds-statistics .ppds-bar-row { display: grid; grid-template-columns: minmax(7rem, 1fr) 2fr auto; gap: .5rem; align-items: center; margin-bottom: .45rem; }
+  .ppds-statistics .ppds-bar-track { display: block; height: .75rem; overflow: hidden; background: var(--bg-accent); border-radius: 1rem; }
+  .ppds-statistics .ppds-bar-fill { display: block; height: 100%; background: var(--primary); }
+  .ppds-statistics .ppds-bar-value { min-width: 2rem; text-align: right; }
+  .ppds-statistics .ppds-generation-count { min-width: 9rem; }
+  .ppds-statistics .ppds-generation-count .ppds-bar-track { margin-bottom: .25rem; }
+  @media (max-width: 700px) {
+    .ppds-statistics { margin: 10px auto; padding: 0 5px; }
+    .ppds-statistics section { padding: 15px; }
+    .ppds-statistics h2 { font-size: 1.35em; }
+    .ppds-statistics .ppds-bar-row { grid-template-columns: minmax(5rem, 1fr) 1.5fr auto; }
+  }
 </style>
+<div class="ppds-statistics">
 <div class="ppds-stat-title">
   <h2 class="wt-page-title mb-0"><?= e($title) ?></h2>
   <?php $ppdsNote('statistics-intro', 'Les indicateurs affichés dépendent des droits de connexion et des réglages PPDS.'); ?>
@@ -117,3 +163,4 @@ $visible_themes = array_filter($themes, static fn (array $theme): bool => trim($
     <?php endforeach ?>
   </div>
 <?php endif; ?>
+</div>
