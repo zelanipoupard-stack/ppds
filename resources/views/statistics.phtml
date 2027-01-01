@@ -85,6 +85,79 @@ declare(strict_types=1);
   </section>
 <?php endif; ?>
 
+<?php if ($statistics['places'] !== null) : ?>
+  <section class="mt-4">
+    <h3 class="h5">Lieux de la famille</h3>
+    <div class="row">
+      <?php if ($statistics['places']['communes'] !== []) : ?>
+        <div class="col-md-4 mb-3">
+          <h4 class="h6">Communes les plus fréquentes</h4>
+          <ul class="list-group">
+            <?php foreach ($statistics['places']['communes'] as $item) : ?>
+              <li class="list-group-item d-flex justify-content-between align-items-center">
+                <?= e($item['label']) ?>
+                <span class="badge bg-secondary"><?= e($item['value']) ?></span>
+              </li>
+            <?php endforeach ?>
+          </ul>
+        </div>
+      <?php endif; ?>
+      <?php if ($statistics['places']['regions'] !== []) : ?>
+        <div class="col-md-4 mb-3">
+          <h4 class="h6">Régions ou pays</h4>
+          <ul class="list-group">
+            <?php foreach ($statistics['places']['regions'] as $item) : ?>
+              <li class="list-group-item d-flex justify-content-between align-items-center">
+                <?= e($item['label']) ?>
+                <span class="badge bg-secondary"><?= e($item['value']) ?></span>
+              </li>
+            <?php endforeach ?>
+          </ul>
+        </div>
+      <?php endif; ?>
+      <?php if ($statistics['places']['shared'] !== []) : ?>
+        <div class="col-md-4 mb-3">
+          <h4 class="h6">Lieux partagés entre familles</h4>
+          <ul class="list-group">
+            <?php foreach ($statistics['places']['shared'] as $item) : ?>
+              <li class="list-group-item d-flex justify-content-between align-items-center">
+                <?= e($item['label']) ?>
+                <span class="badge bg-secondary"><?= e($item['value']) ?></span>
+              </li>
+            <?php endforeach ?>
+          </ul>
+        </div>
+      <?php endif; ?>
+    </div>
+    <?php if ($statistics['places']['communes'] === [] && $statistics['places']['regions'] === [] && $statistics['places']['shared'] === []) : ?>
+      <p class="text-muted">Aucun lieu renseigné ne permet de calculer ces indicateurs.</p>
+    <?php else : ?>
+      <p class="small text-muted">Les régions sont déduites de la hiérarchie des libellés de lieux. Les lieux partagés sont rattachés à au moins deux familles parentes.</p>
+    <?php endif; ?>
+  </section>
+<?php endif; ?>
+
+<?php if ($statistics['durable_marriages'] !== null) : ?>
+  <?php $marriages = $statistics['durable_marriages']; ?>
+  <section class="mt-4">
+    <h3 class="h5">Mariages durables</h3>
+    <?php if ($marriages['total'] === 0) : ?>
+      <p class="text-muted">Les dates disponibles ne permettent pas de calculer la durée des mariages.</p>
+    <?php else : ?>
+      <p class="text-muted">Calculé sur <?= e($marriages['total']) ?> marriage(s) terminé(s) avec une date de décès connue.</p>
+      <div class="table-responsive">
+        <table class="table table-sm">
+          <tbody>
+            <tr><th>40 ans ou plus</th><td><?= e($marriages['forty']) ?> (<?= e($marriages['forty_rate']) ?> %)</td></tr>
+            <tr><th>50 ans ou plus</th><td><?= e($marriages['fifty']) ?> (<?= e($marriages['fifty_rate']) ?> %)</td></tr>
+            <tr><th>60 ans ou plus</th><td><?= e($marriages['sixty']) ?> (<?= e($marriages['sixty_rate']) ?> %)</td></tr>
+          </tbody>
+        </table>
+      </div>
+    <?php endif; ?>
+  </section>
+<?php endif; ?>
+
 <?php if ($statistics['health'] !== null) : ?>
   <?php $health = $statistics['health']; ?>
   <section class="mt-4">
@@ -121,6 +194,7 @@ declare(strict_types=1);
             <tr><th>Fiches sans nom</th><td><?= e($health['missing_name']) ?></td></tr>
             <tr><th>Fiches sans date de naissance</th><td><?= e($health['missing_birth_date']) ?></td></tr>
             <tr><th>Fiches sans lieu de naissance</th><td><?= e($health['missing_birth_place']) ?></td></tr>
+            <tr><th>Données inconnues (naissance exacte, décès, profession)</th><td><?= e($health['unknown']) ?> (<?= e($health['unknown_rate']) ?> %)</td></tr>
             <tr><th>Individus isolés</th><td><?= e($health['isolated']) ?></td></tr>
             <tr><th>Groupes de doublons possibles</th><td><?= e($health['duplicates']) ?></td></tr>
             <tr><th>Décès avant la naissance</th><td><?= e($health['death_before_birth']) ?></td></tr>
@@ -135,6 +209,6 @@ declare(strict_types=1);
   </section>
 <?php endif; ?>
 
-<?php if ($statistics['cards'] === [] && $statistics['given_names'] === [] && $statistics['surnames'] === [] && $statistics['calendar'] === [] && $statistics['health'] === null) : ?>
+<?php if ($statistics['cards'] === [] && $statistics['given_names'] === [] && $statistics['surnames'] === [] && $statistics['calendar'] === [] && $statistics['places'] === null && $statistics['durable_marriages'] === null && $statistics['health'] === null) : ?>
   <div class="alert alert-info">Aucune statistique n’est visible avec vos droits. Un administrateur peut modifier les réglages PPDS.</div>
 <?php endif; ?>

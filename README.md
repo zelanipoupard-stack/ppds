@@ -19,7 +19,7 @@ Depuis le dépôt GitHub, utilisez **Code → Download ZIP**, puis extrayez l’
 - **Confidentialité de la carte :** pour les visiteurs non connectés, les personnes vivantes sont masquées et les liens sont retirés ; les personnes et lieux publics restent affichés sans liens. Les membres connectés conservent le comportement normal de webtrees.
 - **Annuaire des coordonnées des vivants :** trois modes (individu, couple et vivants sans coordonnées), dates de naissance, badges de toutes les branches Sosa, tri par nom puis prénom et affichage au format « NOM Prénom ». L’édition reste réservée aux personnes autorisées par webtrees ; les autres membres ont un accès en lecture seule.
 - **Accueil et statistiques :** nuage de noms cliquable, marquage Sosa, fiche personnalisée du visiteur, éventail des ancêtres imprimable et compteur global de générations. Les statistiques et les liens sont filtrés selon les droits ; les visiteurs ne voient que les compteurs publics autorisés.
-- **Statistiques et santé de l’arbre :** page publique configurable avec compteurs, âges, noms, événements par décennie et diagnostic de complétude et de cohérence. Les réglages privés permettent de choisir les indicateurs et leur visibilité ; les identités individuelles ne sont pas exposées publiquement.
+- **Statistiques et santé de l’arbre :** page publique configurable avec compteurs, âges, noms, événements par décennie, lieux et mariages durables, ainsi qu’un diagnostic de complétude et de cohérence. Les réglages privés permettent de choisir les indicateurs et leur visibilité ; les identités individuelles ne sont pas exposées publiquement.
 - **Bandeau du site :** image téléversée depuis l’administration et affichée en tête des pages.
 - **Pages de lignée :** pages Ancêtres et Descendants imprimables, avec étoiles de branche et lignée Sosa colorée.
 - **Fiche individu :** onglet « Lignée » et barre latérale « Numérotation Sosa » pour les membres connectés.
@@ -84,22 +84,8 @@ PPDS respecte les règles de confidentialité de webtrees : les personnes vivant
 
 Sur la carte publique, les visiteurs non connectés ne voient pas les personnes vivantes et ne reçoivent pas de liens vers les fiches ; les membres connectés conservent le comportement normal. Le masquage visuel optionnel ne remplace pas ces droits webtrees et ne protège pas les données côté serveur.
 
-## Évolutions des PR
-
-- **PR #1 à #7 :** socle sécurisé, découpage en 24 fichiers PHP, documentation, confidentialité et optimisations.
-- **PR #8 à #10 :** séparation des réglages, fil d’Ariane et correction du pied de page.
-- **PR #11 à #19 :** carte accessible aux visiteurs, confidentialité, branches, générations et statistiques.
-- **PR #20 :** passage à la version 1.0.0.
-- **PR #21 à #24 :** dates, badges, tri et affichage du nom dans l’annuaire.
-- **PR #25 à #31 :** modes publics, filtre couleur, cercles dynamiques, groupes sombres, aide et plein écran.
-- **PR #32 à #36 :** page Apparence, palettes, aperçu, contraste et personnalisation.
-- **PR #37 :** masquage visuel configurable pour les visiteurs.
-- **PR #38 :** ordre des familles parentes et parents par alliance en dernier.
-
 ## Licence et crédits
 
 Module personnalisé, distribué tel quel, sans garantie.
 
 La carte utilise **Leaflet** et **OpenStreetMap** ; leurs crédits sont affichés dans la carte.
-
-Les principales évolutions sont résumées dans la section « Évolutions des PR » ci-dessus.
