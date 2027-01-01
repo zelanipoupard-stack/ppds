@@ -1210,6 +1210,8 @@ FWSEPIA;
         'ages' => 'members',
         'names' => 'members',
         'calendar' => 'members',
+        'places' => 'members',
+        'marriages' => 'members',
         'health' => 'members',
     ];
 
