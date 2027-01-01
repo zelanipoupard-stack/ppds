@@ -1231,6 +1231,7 @@ FWSEPIA;
         'acts_sources' => 'members',
         'professions' => 'members',
         'generation_records' => 'members',
+        'technical_records' => 'members',
     ];
 
 
