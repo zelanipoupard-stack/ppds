@@ -2,10 +2,8 @@
 
 declare(strict_types=1);
 
-$member_view = $member_view ?? false;
 $active_theme = $active_theme ?? 'overview';
 $statistics_url = $statistics_url ?? '';
-$private_url = $private_url ?? '';
 $ppdsNote = static function (string $id, string $text): void {
     ?>
     <details class="ppds-stat-note">
@@ -68,38 +66,17 @@ $visible_themes = array_filter($themes, static fn (array $theme): bool => trim($
   .ppds-bar-fill { display: block; height: 100%; background: #0d6efd; }
   .ppds-bar-value { min-width: 2rem; text-align: right; }
 </style>
-<h2 class="wt-page-title"><?= e($title) ?></h2>
-<p class="text-muted">Les indicateurs affichés dépendent des droits de connexion et des réglages PPDS.</p>
+<div class="ppds-stat-title">
+  <h2 class="wt-page-title mb-0"><?= e($title) ?></h2>
+  <?php $ppdsNote('statistics-intro', 'Les indicateurs affichés dépendent des droits de connexion et des réglages PPDS.'); ?>
+</div>
 
 <?php if (($settings_url ?? '') !== '') : ?>
   <p><a href="<?= e($settings_url) ?>">Régler les statistiques PPDS</a></p>
 <?php endif; ?>
 
-<?php if ($private_url !== '') : ?>
-  <p>
-    <?php if ($member_view) : ?>
-      <a href="<?= e($statistics_url) ?>">Vue publique avec onglets</a>
-    <?php else : ?>
-      <a href="<?= e($private_url) ?>">Vue membre en deux colonnes</a>
-    <?php endif; ?>
-  </p>
-<?php endif; ?>
-
 <?php if ($visible_themes === []) : ?>
   <div class="alert alert-info">Aucune statistique n’est visible avec vos droits. Un administrateur peut modifier les réglages PPDS.</div>
-<?php elseif ($member_view) : ?>
-  <div class="row ppds-statistics-members">
-    <div class="col-lg-6">
-      <?php foreach (['overview', 'quality'] as $key) : ?>
-        <?php if (isset($visible_themes[$key])) : ?><?= $visible_themes[$key]['content'] ?><?php endif; ?>
-      <?php endforeach ?>
-    </div>
-    <div class="col-lg-6">
-      <?php foreach (['names', 'life_span', 'families', 'places'] as $key) : ?>
-        <?php if (isset($visible_themes[$key])) : ?><?= $visible_themes[$key]['content'] ?><?php endif; ?>
-      <?php endforeach ?>
-    </div>
-  </div>
 <?php else : ?>
   <?php
   if (!isset($visible_themes[$active_theme])) {
