@@ -91,7 +91,7 @@
   <section class="mt-4">
     <div class="ppds-stat-title">
       <h3 class="h5 mb-0">Records familiaux</h3>
-      <?php $ppdsNote('family-records', 'Les âges sont calculés avec des dates exactes ; les âges parentaux sont retenus entre 15 et 80 ans. Les naissances multiples sont une détection par écart de 7 jours maximum, à vérifier manuellement. Aucune identité n’est affichée.'); ?>
+      <?php $ppdsNote('family-records', 'Les âges sont calculés avec des dates exactes ; les âges parentaux sont retenus entre 15 et 80 ans. Les naissances multiples sont une détection par écart de 7 jours maximum, à vérifier manuellement. Les fratries en miroir regroupent les initiales identiques ou l’alternance des sexes ; les âges ronds sont des multiples de 10 avec dates exactes. Aucune identité n’est affichée.'); ?>
     </div>
     <?php $ppdsMetricList($statistics['family_records']); ?>
   </section>

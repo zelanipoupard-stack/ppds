@@ -54,7 +54,7 @@
   <section class="mt-4">
     <div class="ppds-stat-title">
       <h3 class="h5 mb-0">Mobilité et distances</h3>
-      <?php $ppdsNote('mobility', 'Les distances sont calculées à vol d’oiseau à partir des coordonnées GPS visibles. La migration compare les communes de naissance et de décès. Le centre est la moyenne des positions de tous les événements géolocalisés visibles.'); ?>
+      <?php $ppdsNote('mobility', 'Les distances sont calculées à vol d’oiseau à partir des coordonnées GPS visibles. La migration compare les communes de naissance et de décès. Le centre est la moyenne des positions de tous les événements géolocalisés visibles. Le nombre de communes visitées compte les lieux de naissance, de mariage et de décès ; les distances parent-enfant utilisent les coordonnées GPS.'); ?>
     </div>
     <?php $ppdsMetricList($statistics['mobility']); ?>
   </section>

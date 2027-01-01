@@ -109,6 +109,7 @@ use Fisharebest\Webtrees\I18N;
       'tree_structure' => 'Structure et implexe',
       'acts_sources' => 'Actes, dates et témoins',
       'professions' => 'Professions',
+      'generation_records' => 'Générations et intervalles',
     ]; ?>
     <?php foreach ($statistics_labels as $key => $label) : ?>
       <div class="row mb-2">
@@ -123,6 +124,13 @@ use Fisharebest\Webtrees\I18N;
         </div>
       </div>
     <?php endforeach ?>
+    <div class="row mb-2">
+      <label class="col-sm-3 col-form-label" for="ppds-stats-survival-year">Année de référence du score de survie</label>
+      <div class="col-sm-9">
+        <input class="form-control" type="number" id="ppds-stats-survival-year" name="stats_survival_year" min="1000" max="<?= e((int) date('Y') - 20) ?>" value="<?= e($statistics['survival_year'] ?? '') ?>">
+        <p class="form-text">Le score mesure la part des personnes nées au plus tard cette année qui étaient encore vivantes 20 ans plus tard.</p>
+      </div>
+    </div>
     <?php if (!empty($statistics['page_enabled']) && ($statistics_public_url ?? '') !== '') : ?>
       <p class="mb-0"><a href="<?= e($statistics_public_url) ?>" target="_blank" rel="noopener">Voir la page publique des statistiques</a></p>
     <?php endif; ?>

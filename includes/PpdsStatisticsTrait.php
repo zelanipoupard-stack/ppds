@@ -19,6 +19,14 @@ trait PpdsStatisticsTrait
         return (string) $this->getPreference(self::PREF_STATS_PAGE_ENABLED, '') === '1';
     }
 
+    private function ppdsStatisticsSurvivalYear(): int
+    {
+        $default = (int) date('Y') - 20;
+        $year = (int) $this->getPreference(self::PREF_STATS_SURVIVAL_YEAR, (string) $default);
+
+        return $year >= 1000 && $year <= $default ? $year : $default;
+    }
+
     private function ppdsStatisticsVisibility(string $key): string
     {
         $default = self::STATISTICS_VISIBILITY_DEFAULTS[$key] ?? 'hidden';
@@ -40,7 +48,10 @@ trait PpdsStatisticsTrait
 
     private function ppdsStatisticsSettings(): array
     {
-        $settings = ['page_enabled' => $this->ppdsStatisticsPageEnabled() ? '1' : ''];
+        $settings = [
+            'page_enabled' => $this->ppdsStatisticsPageEnabled() ? '1' : '',
+            'survival_year' => $this->ppdsStatisticsSurvivalYear(),
+        ];
 
         foreach (self::STATISTICS_VISIBILITY_DEFAULTS as $key => $default) {
             $settings[$key] = $this->ppdsStatisticsVisibility($key);
@@ -56,6 +67,11 @@ trait PpdsStatisticsTrait
         }
 
         $this->setPreference(self::PREF_STATS_PAGE_ENABLED, !empty($body['stats_page_enabled']) ? '1' : '');
+        $survival_year = (int) ($body['stats_survival_year'] ?? 0);
+
+        if ($survival_year >= 1000 && $survival_year <= (int) date('Y') - 20) {
+            $this->setPreference(self::PREF_STATS_SURVIVAL_YEAR, (string) $survival_year);
+        }
 
         foreach (self::STATISTICS_VISIBILITY_DEFAULTS as $key => $default) {
             $name = 'stats_visibility_' . $key;
@@ -171,6 +187,8 @@ trait PpdsStatisticsTrait
             'tree_structure' => null,
             'acts_sources' => null,
             'professions' => null,
+            'generation_records' => null,
+            'weekday_century' => null,
         ];
         $needs_records = false;
 
@@ -283,6 +301,7 @@ trait PpdsStatisticsTrait
 
         if ($this->ppdsStatisticsCanView('calendar_records')) {
             $data['calendar_records'] = $this->ppdsStatisticsCalendarRecords($individuals, $families);
+            $data['weekday_century'] = $this->ppdsStatisticsWeekdayCentury($individuals, $families);
         }
 
         if ($this->ppdsStatisticsCanView('tree_structure')) {
@@ -295,6 +314,10 @@ trait PpdsStatisticsTrait
 
         if ($this->ppdsStatisticsCanView('professions')) {
             $data['professions'] = $this->ppdsStatisticsProfessions($individuals);
+        }
+
+        if ($this->ppdsStatisticsCanView('generation_records')) {
+            $data['generation_records'] = $this->ppdsStatisticsGenerationRecords($individuals, $families);
         }
 
         $hero = [];
@@ -1192,6 +1215,7 @@ trait PpdsStatisticsTrait
         $holidays = ['01-01', '05-01', '05-08', '07-14', '11-11', '12-25'];
         $holiday_births = 0;
         $exact_births = 0;
+        $birth_day_keys = [];
 
         foreach ($individuals as $person) {
             $parts = $this->ppdsStatisticsExactDateParts($person['birth'] ?? null, $person['birth_date_text'] ?? '');
@@ -1202,6 +1226,7 @@ trait PpdsStatisticsTrait
 
             $exact_births++;
             $key = sprintf('%02d-%02d', $parts[1], $parts[2]);
+            $birth_day_keys[$key] = true;
 
             if (in_array($key, $holidays, true)) {
                 $holiday_births++;
@@ -1322,6 +1347,56 @@ trait PpdsStatisticsTrait
             }
         }
 
+        $days_without_births = 0;
+
+        for ($month = 1; $month <= 12; $month++) {
+            for ($day = 1; $day <= 31; $day++) {
+                if (!checkdate($month, $day, 2000)) {
+                    continue;
+                }
+
+                $key = sprintf('%02d-%02d', $month, $day);
+
+                if (!isset($birth_day_keys[$key])) {
+                    $days_without_births++;
+                }
+            }
+        }
+
+        $reference_year = $this->ppdsStatisticsSurvivalYear();
+        $survival_total = 0;
+        $survival_survivors = 0;
+
+        foreach ($individuals as $person) {
+            $birth = $person['birth'] ?? null;
+
+            if ($birth === null || !$birth->isOK() || $birth->gregorianYear() <= 0 || $birth->gregorianYear() > $reference_year) {
+                continue;
+            }
+
+            $birth_year = $birth->gregorianYear();
+            $end_year = null;
+
+            foreach (['death', 'burial', 'cremation'] as $type) {
+                $event = $person[$type] ?? null;
+
+                if ($event !== null && $event->isOK() && $event->gregorianYear() > 0) {
+                    $end_year = $event->gregorianYear();
+                    break;
+                }
+            }
+
+            if ($end_year !== null && ($end_year < $birth_year || $end_year <= $reference_year)) {
+                continue;
+            }
+
+            $survival_total++;
+
+            if ($end_year === null || $end_year > $reference_year + 20) {
+                $survival_survivors++;
+            }
+        }
+
         $rows = [
             $this->ppdsStatisticsMetric('Naissances un jour férié', $exact_births === 0 ? null : $holiday_births, 'naissance(s)', $this->ppdsStatisticsDetail($exact_births, 'naissance(s) avec date exacte'), 0),
             $this->ppdsStatisticsMetric('Événements en année répétitive (≤ 2 chiffres distincts)', $year_events === 0 ? null : $symmetric, 'événement(s)', $this->ppdsStatisticsDetail($year_events, 'événement(s) avec année connue'), 0),
@@ -1338,8 +1413,69 @@ trait PpdsStatisticsTrait
         $rows[] = $this->ppdsStatisticsMetric('Mois avec le plus de mariages', $mariage_total === 0 ? null : $month_names[$mariage_month - 1], '', $mariage_total === 0 ? 'Données insuffisantes' : I18N::number($mariage_total) . ' mariage(s)');
         $rows[] = $this->ppdsStatisticsMetric('Mois avec le plus de décès', $death_total === 0 ? null : $month_names[$death_month - 1], '', $death_total === 0 ? 'Données insuffisantes' : I18N::number($death_total) . ' décès');
         $rows[] = $this->ppdsStatisticsMetric('Personnes ayant vécu sur trois siècles ou plus', $with_years === 0 ? null : $this->ppdsStatisticsRate($three_centuries, $with_years), '%', $with_years === 0 ? 'Données insuffisantes' : I18N::number($three_centuries) . ' personne(s) · ' . I18N::number($with_years) . ' fiche(s) avec deux années');
+        $rows[] = $this->ppdsStatisticsMetric('Dates du calendrier sans naissance', $exact_births === 0 ? null : $days_without_births, 'jour(s)', $exact_births === 0 ? 'Données insuffisantes' : I18N::number($exact_births) . ' naissance(s) exacte(s) · 366 dates analysées', 0);
+        $rows[] = $this->ppdsStatisticsMetric('Score de survie à ' . ($reference_year + 20) . ' ans', $survival_total === 0 ? null : $this->ppdsStatisticsRate($survival_survivors, $survival_total), '%', $survival_total === 0 ? 'Données insuffisantes' : I18N::number($survival_total) . ' fiche(s) nées au plus tard en ' . $reference_year);
 
         return $rows;
+    }
+
+    private function ppdsStatisticsWeekdayCentury(array $individuals, array $families): array
+    {
+        $days = ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim'];
+        $groups = [];
+
+        foreach ($this->ppdsStatisticsAllEvents($individuals, $families) as $event) {
+            $date = $event['date'] ?? null;
+            $parts = $this->ppdsStatisticsExactDateParts($date, $event['date_text'] ?? '');
+
+            if ($parts === null || $parts[0] <= 0) {
+                continue;
+            }
+
+            $century = intdiv($parts[0] - 1, 100) + 1;
+
+            if (!isset($groups[$century])) {
+                $groups[$century] = [
+                    'label' => $century === 1 ? '1er siècle' : $century . 'e siècle',
+                    'cells' => array_fill(0, 7, 0),
+                    'total' => 0,
+                ];
+            }
+
+            $weekday = (($date->julianDay() % 7) + 7) % 7;
+            $groups[$century]['cells'][$weekday]++;
+            $groups[$century]['total']++;
+        }
+
+        ksort($groups);
+        $maximum = 1;
+
+        foreach ($groups as $group) {
+            foreach ($group['cells'] as $value) {
+                $maximum = max($maximum, $value);
+            }
+        }
+
+        $rows = [];
+
+        foreach ($groups as $group) {
+            $cells = [];
+
+            foreach ($group['cells'] as $value) {
+                $cells[] = [
+                    'value' => $value,
+                    'level' => $value === 0 ? 0 : max(1, (int) ceil(4 * $value / $maximum)),
+                ];
+            }
+
+            $rows[] = [
+                'label' => $group['label'],
+                'cells' => $cells,
+                'total' => $group['total'],
+            ];
+        }
+
+        return ['days' => $days, 'rows' => $rows];
     }
 
     private function ppdsStatisticsQuality(array $individuals, array $families): array
@@ -1774,6 +1910,74 @@ trait PpdsStatisticsTrait
             }
         }
 
+        $people_with_communes = 0;
+        $people_with_multiple_communes = 0;
+        $maximum_communes = 0;
+
+        foreach ($events_by_person as $events) {
+            $communes = [];
+
+            foreach ($events as $event) {
+                $parts = $this->ppdsStatisticsPlaceParts($event['place'] ?? '');
+                $commune = trim($parts[0] ?? '');
+                $key = $this->ppdsStatisticsNormalizePlace($commune);
+
+                if ($key !== '') {
+                    $communes[$key] = true;
+                }
+            }
+
+            if ($communes !== []) {
+                $people_with_communes++;
+            }
+
+            if (count($communes) >= 2) {
+                $people_with_multiple_communes++;
+            }
+
+            $maximum_communes = max($maximum_communes, count($communes));
+        }
+
+        $generations = $this->ppdsStatisticsGenerationMap($individuals, $families);
+        $parent_child_distances = [];
+        $parent_child_by_generation = [];
+        $seen_parent_child_gps = [];
+
+        foreach ($families as $family) {
+            $children = $this->ppdsStatisticsFamilyChildren($family, $individuals);
+            $spouses = $this->ppdsStatisticsFamilySpouses($family, $individuals);
+
+            foreach ($children as $child) {
+                if (!isset($child['birth_latitude'], $child['birth_longitude']) || !is_numeric($child['birth_latitude']) || !is_numeric($child['birth_longitude'])) {
+                    continue;
+                }
+
+                foreach ($spouses as $parent) {
+                    $key = $parent['xref'] . '|' . $child['xref'];
+
+                    if (isset($seen_parent_child_gps[$key])) {
+                        continue;
+                    }
+
+                    $seen_parent_child_gps[$key] = true;
+
+                    if (!isset($parent['birth_latitude'], $parent['birth_longitude']) || !is_numeric($parent['birth_latitude']) || !is_numeric($parent['birth_longitude'])) {
+                        continue;
+                    }
+
+                    $distance = $this->ppdsStatisticsDistance(
+                        (float) $parent['birth_latitude'],
+                        (float) $parent['birth_longitude'],
+                        (float) $child['birth_latitude'],
+                        (float) $child['birth_longitude']
+                    );
+                    $parent_child_distances[] = $distance;
+                    $generation = $generations[$parent['xref']] ?? 1;
+                    $parent_child_by_generation[$generation][] = $distance;
+                }
+            }
+        }
+
         $maximum_distance = 0.0;
         $people_with_moves = 0;
 
@@ -1804,13 +2008,23 @@ trait PpdsStatisticsTrait
             }
         }
 
-        return [
+        $rows = [
             $this->ppdsStatisticsMetric('Plus grand déménagement entre deux événements', $people_with_moves === 0 ? null : $maximum_distance, 'km', $this->ppdsStatisticsDetail($people_with_moves, 'personne(s) avec plusieurs positions')),
             $this->ppdsStatisticsMetric('Distance moyenne entre les lieux de naissance des époux', $spouse_distances === [] ? null : array_sum($spouse_distances) / count($spouse_distances), 'km', $this->ppdsStatisticsDetail(count($spouse_distances), 'couple(s) avec positions')),
             $this->ppdsStatisticsMetric('Plus grand écart de distance entre les lieux de naissance des époux', $spouse_distances === [] ? null : max($spouse_distances), 'km', $this->ppdsStatisticsDetail(count($spouse_distances), 'couple(s) avec positions')),
             $this->ppdsStatisticsMetric('Taux de migration entre communes', $with_places === 0 ? null : $this->ppdsStatisticsRate($migrated, $with_places), '%', $this->ppdsStatisticsDetail($with_places, 'fiche(s) avec lieux de naissance et de décès')),
             $this->ppdsStatisticsMetric('Centre géographique de la famille', $center, '', $center_detail, 4),
+            $this->ppdsStatisticsMetric('Nombre maximal de communes visitées', $maximum_communes === 0 ? null : $maximum_communes, 'commune(s)', $people_with_communes === 0 ? 'Données insuffisantes' : I18N::number($people_with_multiple_communes) . ' personne(s) avec plusieurs communes · ' . I18N::number($people_with_communes) . ' fiche(s) avec lieu', 0),
+            $this->ppdsStatisticsMetric('Distance GPS maximale parent-enfant', $parent_child_distances === [] ? null : max($parent_child_distances), 'km', $this->ppdsStatisticsDetail(count($parent_child_distances), 'lien(s) parent-enfant avec GPS')),
         ];
+
+        ksort($parent_child_by_generation);
+
+        foreach ($parent_child_by_generation as $generation => $distances) {
+            $rows[] = $this->ppdsStatisticsMetric('Distance GPS moyenne parent-enfant — génération ' . $generation, array_sum($distances) / count($distances), 'km', $this->ppdsStatisticsDetail(count($distances), 'lien(s) parent-enfant avec GPS'));
+        }
+
+        return $rows;
     }
 
     private function ppdsStatisticsAllEvents(array $individuals, array $families): array
@@ -2019,6 +2233,145 @@ trait PpdsStatisticsTrait
         return $generations;
     }
 
+    private function ppdsStatisticsGenerationRecords(array $individuals, array $families): array
+    {
+        $generations = $this->ppdsStatisticsGenerationMap($individuals, $families);
+        $birth_days = [];
+
+        foreach ($individuals as $person) {
+            $day = $this->ppdsStatisticsExactDay($person['birth'] ?? null);
+
+            if ($day === null) {
+                continue;
+            }
+
+            $generation = $generations[$person['xref']] ?? 1;
+            $birth_days[$generation][] = $day;
+        }
+
+        $maximum_gap = 0.0;
+        $gap_generation = null;
+        $gap_count = 0;
+
+        foreach ($birth_days as $generation => $days) {
+            if (count($days) < 2) {
+                continue;
+            }
+
+            $gap = (max($days) - min($days)) / 365.25;
+
+            if ($gap_generation === null || $gap > $maximum_gap) {
+                $maximum_gap = $gap;
+                $gap_generation = $generation;
+                $gap_count = count($days);
+            }
+        }
+
+        $relations = $this->ppdsStatisticsRelations($individuals, $families);
+        $intervals = [];
+
+        foreach ($relations['children'] as $parent_xref => $children) {
+            if (!isset($individuals[$parent_xref])) {
+                continue;
+            }
+
+            $parent_day = $this->ppdsStatisticsExactDay($individuals[$parent_xref]['birth'] ?? null);
+
+            if ($parent_day === null) {
+                continue;
+            }
+
+            foreach (array_keys($children) as $child_xref) {
+                if (!isset($individuals[$child_xref])) {
+                    continue;
+                }
+
+                $child_day = $this->ppdsStatisticsExactDay($individuals[$child_xref]['birth'] ?? null);
+
+                if ($child_day === null) {
+                    continue;
+                }
+
+                $age = ($child_day - $parent_day) / 365.25;
+
+                if ($age >= 15 && $age <= 70) {
+                    $intervals[] = $age;
+                }
+            }
+        }
+
+        $events = [];
+        $current_year = (int) date('Y');
+
+        foreach ($individuals as $person) {
+            $birth = $person['birth'] ?? null;
+
+            if ($birth === null || !$birth->isOK() || $birth->gregorianYear() <= 0) {
+                continue;
+            }
+
+            $birth_year = $birth->gregorianYear();
+            $end_year = null;
+
+            foreach (['death', 'burial', 'cremation'] as $type) {
+                $event = $person[$type] ?? null;
+
+                if ($event !== null && $event->isOK() && $event->gregorianYear() > 0) {
+                    $end_year = $event->gregorianYear();
+                    break;
+                }
+            }
+
+            $end_year ??= $current_year;
+
+            if ($end_year < $birth_year) {
+                continue;
+            }
+
+            $generation = $generations[$person['xref']] ?? 1;
+            $events[$birth_year][] = [$generation, 1];
+            $events[$end_year + 1][] = [$generation, -1];
+        }
+
+        ksort($events);
+        $active = [];
+        $active_total = 0;
+        $maximum_simultaneous = 0;
+        $record_year = null;
+        $record_total = 0;
+
+        foreach ($events as $year => $changes) {
+            foreach ($changes as [$generation, $delta]) {
+                $active_total += $delta;
+                $active[$generation] = ($active[$generation] ?? 0) + $delta;
+
+                if ($active[$generation] <= 0) {
+                    unset($active[$generation]);
+                }
+            }
+
+            $simultaneous = count($active);
+
+            if ($simultaneous > $maximum_simultaneous) {
+                $maximum_simultaneous = $simultaneous;
+                $record_year = $year;
+                $record_total = $active_total;
+            }
+        }
+
+        $interval_detail = $intervals === []
+            ? 'Données insuffisantes'
+            : I18N::number(count($intervals)) . ' intervalle(s) analysé(s)';
+
+        return [
+            $this->ppdsStatisticsMetric('Fossé générationnel maximal', $gap_generation === null ? null : $maximum_gap, 'ans', $gap_generation === null ? 'Données insuffisantes' : 'Génération ' . $gap_generation . ' · ' . I18N::number($gap_count) . ' fiche(s) avec date exacte'),
+            $this->ppdsStatisticsMetric('Intervalle moyen entre deux générations', $intervals === [] ? null : array_sum($intervals) / count($intervals), 'ans', $interval_detail),
+            $this->ppdsStatisticsMetric('Plus court intervalle entre deux générations', $intervals === [] ? null : min($intervals), 'ans', $interval_detail),
+            $this->ppdsStatisticsMetric('Plus long intervalle entre deux générations', $intervals === [] ? null : max($intervals), 'ans', $interval_detail),
+            $this->ppdsStatisticsMetric('Record de générations vivantes simultanément', $maximum_simultaneous === 0 ? null : $maximum_simultaneous, 'génération(s)', $record_year === null ? 'Données insuffisantes' : 'Année ' . $record_year . ' · ' . I18N::number($record_total) . ' personne(s) vivante(s)', 0),
+        ];
+    }
+
     private function ppdsStatisticsParentalAges(array $individuals, array $families): array
     {
         $generations = $this->ppdsStatisticsGenerationMap($individuals, $families);
@@ -2149,6 +2502,11 @@ trait PpdsStatisticsTrait
         $widowhoods = [];
         $three_child_families = 0;
         $sibling_lifespan_sums = [];
+        $mirror_families = 0;
+        $mirror_eligible = 0;
+        $death_age_counts = [];
+        $round_ages = 0;
+        $exact_death_ages = 0;
         $seen_parent_child = [];
 
         foreach ($families as $family) {
@@ -2209,6 +2567,60 @@ trait PpdsStatisticsTrait
                 $sibling_lifespan_sums[] = array_sum($family_lifespans);
             }
 
+            if (count($children) >= 3) {
+                $ordered_children = [];
+                $eligible = true;
+
+                foreach ($children as $child) {
+                    $day = $this->ppdsStatisticsExactDay($child['birth'] ?? null);
+                    $given = trim((string) ($child['given'] ?? ''));
+                    $sex = strtoupper((string) ($child['sex'] ?? 'U'));
+
+                    if ($given === '' || !in_array($sex, ['M', 'F'], true)) {
+                        $eligible = false;
+                        break;
+                    }
+
+                    $ordered_children[] = [
+                        'day' => $day,
+                        'sex' => $sex,
+                        'initial' => $this->ppdsStatisticsFirstLetter($given),
+                    ];
+                }
+
+                if ($eligible) {
+                    $mirror_eligible++;
+                    $initials = array_unique(array_column($ordered_children, 'initial'));
+                    $same_initial = count($initials) === 1;
+                    $alternating = true;
+                    $has_all_days = true;
+
+                    foreach ($ordered_children as $child) {
+                        if ($child['day'] === null) {
+                            $has_all_days = false;
+                            break;
+                        }
+                    }
+
+                    if ($has_all_days) {
+                        usort($ordered_children, static fn (array $a, array $b): int => $a['day'] <=> $b['day']);
+
+                        for ($i = 1, $count = count($ordered_children); $i < $count; $i++) {
+                            if ($ordered_children[$i]['sex'] === $ordered_children[$i - 1]['sex']) {
+                                $alternating = false;
+                                break;
+                            }
+                        }
+                    } else {
+                        $alternating = false;
+                    }
+
+                    if ($same_initial || $alternating) {
+                        $mirror_families++;
+                    }
+                }
+            }
+
             $child_days = [];
 
             foreach ($children as $child) {
@@ -2259,6 +2671,44 @@ trait PpdsStatisticsTrait
             }
         }
 
+        foreach ($individuals as $person) {
+            $birth_parts = $this->ppdsStatisticsExactDateParts($person['birth'] ?? null, $person['birth_date_text'] ?? '');
+            $death_parts = $this->ppdsStatisticsExactDateParts($person['death'] ?? null, $person['death_date_text'] ?? '');
+
+            if ($birth_parts === null || $death_parts === null) {
+                continue;
+            }
+
+            [$birth_year, $birth_month, $birth_day] = $birth_parts;
+            [$death_year, $death_month, $death_day] = $death_parts;
+            $age = $death_year - $birth_year;
+
+            if ($death_month < $birth_month || ($death_month === $birth_month && $death_day < $birth_day)) {
+                $age--;
+            }
+
+            if ($age < 0 || $age > 120) {
+                continue;
+            }
+
+            $exact_death_ages++;
+            $death_age_counts[$age] = ($death_age_counts[$age] ?? 0) + 1;
+
+            if ($death_month === $birth_month && $death_day === $birth_day && $age >= 10 && $age % 10 === 0) {
+                $round_ages++;
+            }
+        }
+
+        $mode_age = null;
+        $mode_count = 0;
+
+        foreach ($death_age_counts as $age => $count) {
+            if ($mode_age === null || $count > $mode_count || ($count === $mode_count && $age < $mode_age)) {
+                $mode_age = $age;
+                $mode_count = $count;
+            }
+        }
+
         return [
             $this->ppdsStatisticsMetric('Écart d’âge maximal entre époux', $spouse_gaps === [] ? null : max($spouse_gaps), 'ans', $this->ppdsStatisticsDetail(count($spouse_gaps), 'couple(s) avec dates exactes')),
             $this->ppdsStatisticsMetric('Plus jeune parent à la naissance', $parent_ages === [] ? null : min($parent_ages), 'ans', $this->ppdsStatisticsDetail(count($parent_ages), 'calcul(s)')),
@@ -2269,6 +2719,9 @@ trait PpdsStatisticsTrait
             $this->ppdsStatisticsMetric('Record de veuvage', $widowhoods === [] ? null : max($widowhoods), 'ans', $this->ppdsStatisticsDetail(count($widowhoods), 'couple(s) avec deux dates de décès')),
             $this->ppdsStatisticsMetric('Familles avec exactement 3 enfants', $families_with_children === 0 ? null : $three_child_families, 'famille(s)', $this->ppdsStatisticsDetail($families_with_children, 'famille(s) avec enfants'), 0),
             $this->ppdsStatisticsMetric('Cumul des années vécues par une fratrie', $sibling_lifespan_sums === [] ? null : max($sibling_lifespan_sums), 'ans', $this->ppdsStatisticsDetail(count($sibling_lifespan_sums), 'fratrie(s) avec dates complètes')),
+            $this->ppdsStatisticsMetric('Fratries en miroir (initiale ou alternance)', $mirror_eligible === 0 ? null : $mirror_families, 'famille(s)', $mirror_eligible === 0 ? 'Données insuffisantes' : I18N::number($mirror_eligible) . ' fratrie(s) analysée(s)', 0),
+            $this->ppdsStatisticsMetric('Âge au décès le plus fréquent', $mode_age, 'ans', $exact_death_ages === 0 ? 'Données insuffisantes' : I18N::number($mode_count) . ' décès à cet âge · ' . I18N::number($exact_death_ages) . ' fiche(s) avec dates exactes', 0),
+            $this->ppdsStatisticsMetric('Décès à un âge rond (multiple de 10)', $exact_death_ages === 0 ? null : $round_ages, 'personne(s)', $exact_death_ages === 0 ? 'Données insuffisantes' : I18N::number($exact_death_ages) . ' fiche(s) avec dates exactes', 0),
         ];
     }
 
@@ -2656,13 +3109,97 @@ trait PpdsStatisticsTrait
             ? 'Données insuffisantes'
             : I18N::number(count($best_variants)) . ' graphie(s) · ' . I18N::number($best_variant_total) . ' fiche(s)';
 
-        return [
+        $generations = $this->ppdsStatisticsGenerationMap($individuals, $families);
+        $century_names = [];
+        $name_generations = [];
+        $palindromes = 0;
+        $anagram_groups = [];
+
+        foreach ($individuals as $person) {
+            $given = trim((string) ($person['given'] ?? ''));
+            $key = $this->ppdsStatisticsNameKey($given);
+
+            if ($given === '' || $key === '') {
+                continue;
+            }
+
+            $birth = $person['birth'] ?? null;
+
+            if ($birth !== null && $birth->isOK() && $birth->gregorianYear() > 0) {
+                $century = intdiv($birth->gregorianYear() - 1, 100) + 1;
+                $century_names[$century]['total'] = ($century_names[$century]['total'] ?? 0) + 1;
+                $century_names[$century]['names'][$key]['label'] ??= $given;
+                $century_names[$century]['names'][$key]['count'] = ($century_names[$century]['names'][$key]['count'] ?? 0) + 1;
+            }
+
+            $generation = $generations[$person['xref']] ?? 1;
+            $name_generations[$key][$generation] = true;
+
+            if (strlen($key) >= 3 && $key === strrev($key)) {
+                $palindromes++;
+            }
+
+            $letters = str_split($key);
+            sort($letters);
+            $anagram_groups[implode('', $letters)][$key] = true;
+        }
+
+        $shared_names = 0;
+
+        foreach ($name_generations as $name_generation_set) {
+            if (count($name_generation_set) >= 2) {
+                $shared_names++;
+            }
+        }
+
+        $anagram_count = 0;
+        $anagram_names = 0;
+
+        foreach ($anagram_groups as $names) {
+            if (count($names) >= 2) {
+                $anagram_count++;
+                $anagram_names += count($names);
+            }
+        }
+
+        $rows = [
             $this->ppdsStatisticsMetric('Prénom le plus rare', $rarest_label, '', $rarest_label === null ? 'Données insuffisantes' : $this->ppdsStatisticsDetail($rarest_count, 'occurrence(s)'), 0),
             $this->ppdsStatisticsMetric('Prénom le plus long', $longest_label === null ? null : $longest_label . ' (' . $longest_length . ' lettre(s))', '', $this->ppdsStatisticsDetail($named, 'prénom(s) analysé(s)'), 0),
             $this->ppdsStatisticsMetric('Variantes orthographiques d’un nom', $variant_value, '', $variant_detail, 0),
             $this->ppdsStatisticsMetric('Transmission du prénom parental ou grand-parental', $transmission_total === 0 ? null : $this->ppdsStatisticsRate($transmission_matches, $transmission_total), '%', $this->ppdsStatisticsDetail($transmission_total, 'enfant(s) avec parents connus')),
             $this->ppdsStatisticsMetric('Initiales les plus fréquentes', $initial_text === [] ? null : implode(' · ', $initial_text), '', $this->ppdsStatisticsDetail($named, 'prénom(s) analysé(s)'), 0),
+            $this->ppdsStatisticsMetric('Prénoms présents sur plusieurs générations', $named === 0 ? null : $shared_names, 'prénom(s)', $named === 0 ? 'Données insuffisantes' : I18N::number(count($name_generations)) . ' prénom(s) distinct(s) analysé(s)', 0),
+            $this->ppdsStatisticsMetric('Prénoms palindromes', $named === 0 ? null : $palindromes, 'personne(s)', $this->ppdsStatisticsDetail($named, 'prénom(s) analysé(s)'), 0),
+            $this->ppdsStatisticsMetric('Groupes de prénoms anagrammes', $named === 0 ? null : $anagram_count, 'groupe(s)', $named === 0 ? 'Données insuffisantes' : I18N::number($anagram_names) . ' prénom(s) distinct(s) concerné(s)', 0),
         ];
+
+        ksort($century_names);
+
+        foreach ($century_names as $century => $group) {
+            if ($group['total'] < 2) {
+                continue;
+            }
+
+            $century_rare_label = null;
+            $century_rare_count = 0;
+
+            foreach ($group['names'] as $name) {
+                if ($century_rare_label === null || $name['count'] < $century_rare_count || ($name['count'] === $century_rare_count && strcasecmp($name['label'], $century_rare_label) < 0)) {
+                    $century_rare_label = $name['label'];
+                    $century_rare_count = $name['count'];
+                }
+            }
+
+            $rows[] = $this->ppdsStatisticsMetric(
+                'Prénom le plus rare — ' . ($century === 1 ? '1er siècle' : $century . 'e siècle'),
+                $century_rare_label,
+                '',
+                I18N::number($century_rare_count) . ' occurrence(s) · ' . I18N::number($group['total']) . ' prénom(s) analysé(s)',
+                0
+            );
+        }
+
+        return $rows;
     }
 
     private function ppdsStatisticsProfessions(array $individuals): array
@@ -3089,6 +3626,10 @@ trait PpdsStatisticsTrait
         }
 
         $branch_counts = ['father' => 0, 'mother' => 0];
+        $branch_sex = [
+            'father' => ['M' => 0, 'F' => 0, 'U' => 0],
+            'mother' => ['M' => 0, 'F' => 0, 'U' => 0],
+        ];
 
         foreach (['father', 'mother'] as $role) {
             if ($roles[$role] === null) {
@@ -3102,6 +3643,13 @@ trait PpdsStatisticsTrait
             while ($cursor < count($queue) && count($seen) <= self::MAX_ANCESTORS) {
                 $xref = $queue[$cursor++];
                 $branch_counts[$role]++;
+                $sex = strtoupper((string) ($individuals[$xref]['sex'] ?? 'U'));
+
+                if (!isset($branch_sex[$role][$sex])) {
+                    $sex = 'U';
+                }
+
+                $branch_sex[$role][$sex]++;
 
                 foreach ($parents($individuals[$xref], false) as $parent_xref) {
                     if (isset($seen[$parent_xref])) {
@@ -3117,6 +3665,16 @@ trait PpdsStatisticsTrait
         $branch_total = $branch_counts['father'] + $branch_counts['mother'];
         $rows[] = $this->ppdsStatisticsMetric('Branche paternelle', $branch_total === 0 ? null : $this->ppdsStatisticsRate($branch_counts['father'], $branch_total), '%', $branch_total === 0 ? 'Données insuffisantes' : I18N::number($branch_counts['father']) . ' personne(s) dans la branche');
         $rows[] = $this->ppdsStatisticsMetric('Branche maternelle', $branch_total === 0 ? null : $this->ppdsStatisticsRate($branch_counts['mother'], $branch_total), '%', $branch_total === 0 ? 'Données insuffisantes' : I18N::number($branch_counts['mother']) . ' personne(s) dans la branche');
+
+        foreach (['father' => 'paternelle', 'mother' => 'maternelle'] as $role => $label) {
+            $known = $branch_sex[$role]['F'] + $branch_sex[$role]['M'];
+            $rows[] = $this->ppdsStatisticsMetric(
+                'Branche ' . $label . ' — filles / garçons',
+                $known === 0 ? null : I18N::number($branch_sex[$role]['F']) . ' / ' . I18N::number($branch_sex[$role]['M']),
+                '',
+                $branch_counts[$role] === 0 ? 'Données insuffisantes' : I18N::number($known) . ' fiche(s) avec sexe connu · ' . I18N::number($branch_sex[$role]['U']) . ' sexe(s) inconnu(s)'
+            );
+        }
 
         return $rows;
     }

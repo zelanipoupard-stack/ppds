@@ -127,8 +127,41 @@
   <section class="mt-4">
     <div class="ppds-stat-title">
       <h3 class="h5 mb-0">Calendrier et curiosités</h3>
-      <?php $ppdsNote('calendar-records', 'Les jours fériés retenus sont le 1er janvier, le 1er mai, le 8 mai, le 14 juillet, le 11 novembre et le 25 décembre. Une année répétitive contient au maximum deux chiffres distincts. Les jours de semaine sont calculés avec des dates exactes.'); ?>
+      <?php $ppdsNote('calendar-records', 'Les jours fériés retenus sont le 1er janvier, le 1er mai, le 8 mai, le 14 juillet, le 11 novembre et le 25 décembre. Une année répétitive contient au maximum deux chiffres distincts. Les jours de semaine sont calculés avec des dates exactes. Le score de survie suit les personnes nées au plus tard l’année de référence réglée dans l’administration pendant 20 ans.'); ?>
     </div>
     <?php $ppdsMetricList($statistics['calendar_records']); ?>
+  </section>
+<?php endif; ?>
+
+<?php if (!empty($statistics['weekday_century']['rows'])) : ?>
+  <section class="mt-4">
+    <div class="ppds-stat-title">
+      <h3 class="h5 mb-0">Jours de semaine par siècle</h3>
+      <?php $ppdsNote('weekday-century', 'Répartition des naissances, mariages et décès avec une date exacte. Le siècle est déduit de l’année de l’événement ; les cases à zéro représentent les jours de semaine sans événement.'); ?>
+    </div>
+    <div class="table-responsive">
+      <table class="table table-sm ppds-statistics-heat">
+        <thead>
+          <tr>
+            <th>Siècle</th>
+            <?php foreach ($statistics['weekday_century']['days'] as $day) : ?>
+              <th><?= e($day) ?></th>
+            <?php endforeach; ?>
+            <th>Total</th>
+          </tr>
+        </thead>
+        <tbody>
+          <?php foreach ($statistics['weekday_century']['rows'] as $row) : ?>
+            <tr>
+              <th><?= e($row['label']) ?></th>
+              <?php foreach ($row['cells'] as $cell) : ?>
+                <td class="ppds-heat-<?= e($cell['level']) ?>"><?= e($cell['value']) ?></td>
+              <?php endforeach; ?>
+              <td><?= e($row['total']) ?></td>
+            </tr>
+          <?php endforeach; ?>
+        </tbody>
+      </table>
+    </div>
   </section>
 <?php endif; ?>
