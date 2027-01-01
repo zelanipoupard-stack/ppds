@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-$active_theme = $active_theme ?? 'overview';
+$active_theme = $active_theme ?? 'demography';
 $statistics_url = $statistics_url ?? '';
 $ppdsNote = static function (string $id, string $text): void {
     ?>
@@ -45,14 +45,14 @@ $ppdsMetricList = static function (array $rows): void {
     <?php
 };
 $themes = [
-    'overview' => ['label' => 'Vue d’ensemble'],
-    'generations' => ['label' => 'Générations'],
-    'names' => ['label' => 'Noms et prénoms'],
-    'life_span' => ['label' => 'Durée de vie'],
-    'families' => ['label' => 'Familles et mariages'],
-    'places' => ['label' => 'Lieux'],
-    'quality' => ['label' => 'Qualité et sources'],
-    'extensions' => ['label' => 'Extensions techniques'],
+    'demography' => ['label' => '1. Démographie, longévité et records d’âge'],
+    'family' => ['label' => '2. Famille, structure de l’arbre et liens sociaux'],
+    'geography' => ['label' => '3. Géographie, mobilité et territoires'],
+    'calendar' => ['label' => '4. Temps, calendrier et coïncidences numériques'],
+    'names' => ['label' => '5. Noms de famille, prénoms et écritures'],
+    'professions' => ['label' => '6. Métiers, alphabétisation et vie quotidienne'],
+    'curiosities' => ['label' => '7. Clins d’œil historiques, climatiques et visuels'],
+    'quality' => ['label' => '8. Santé et qualité de l’arbre généalogique'],
 ];
 
 foreach ($themes as $key => &$theme) {
@@ -121,6 +121,9 @@ $visible_themes = array_filter($themes, static fn (array $theme): bool => trim($
   .ppds-statistics .ppds-bar-value { min-width: 2rem; text-align: right; }
   .ppds-statistics .ppds-generation-count { min-width: 9rem; }
   .ppds-statistics .ppds-generation-count .ppds-bar-track { margin-bottom: .25rem; }
+  .ppds-statistics .ppds-stat-roadmap { border-top: 1px solid var(--border); padding-top: .75rem; }
+  .ppds-statistics .ppds-stat-roadmap > summary { cursor: pointer; color: var(--primary); font-weight: 700; }
+  .ppds-statistics .ppds-stat-roadmap li { margin-bottom: .35rem; }
   @media (max-width: 700px) {
     .ppds-statistics { margin: 10px auto; padding: 0 5px; }
     .ppds-statistics section { padding: 15px; }
@@ -162,5 +165,65 @@ $visible_themes = array_filter($themes, static fn (array $theme): bool => trim($
       <div id="ppds-statistics-<?= e($key) ?>" role="tabpanel" <?= $key === $active_theme ? '' : 'hidden' ?>><?= $theme['content'] ?></div>
     <?php endforeach ?>
   </div>
+  <?php
+  $ppdsRoadmap = [
+      '1. Démographie, longévité et records d’âge' => [
+          'Espérance de vie et mortalité infantile par siècle, sexe et région ; pyramide des âges.',
+          'Âge moyen au mariage, unions précoces ou tardives et remariages détaillés.',
+          'Fécondité, intervalles entre naissances, jumeaux et naissances multiples.',
+          'Générations croisées, paradoxes et chaînes d’âge.',
+          'Âge du chercheur et comparaison des vies sauvées par la médecine.',
+      ],
+      '2. Famille, structure de l’arbre et liens sociaux' => [
+          'Champion d’implexe, génération charnière et forme détaillée des branches.',
+          'Mariages croisés, mariage éclair et longues fiançailles.',
+          'Couples voisins, cousins potentiels et noms éteints.',
+      ],
+      '3. Géographie, mobilité et territoires' => [
+          'Kilomètre zéro, ancêtre voyageur et plus petite ou plus grande distance.',
+          'Fidélité au village, contraste rural/urbain et point aveugle.',
+          'Toponymie et distance à pied entre villages.',
+      ],
+      '4. Temps, calendrier et coïncidences numériques' => [
+          'Saisonnalité, heures, fêtes patronales et calendrier républicain.',
+          'Dates symétriques, anniversaires communs et effet domino des quantièmes.',
+          'Pleine lune et années sans mariage.',
+      ],
+      '5. Noms de famille, prénoms et écritures' => [
+          'Transmission aux parrains et marraines, prénoms secrets et homonymes contemporains.',
+          'Jeux de lettres, couples en miroir, étymologie et orthographes caméléons.',
+          'Longévité des prénoms et patronymes.',
+      ],
+      '6. Métiers, alphabétisation et vie quotidienne' => [
+          'Dynasties professionnelles, touche-à-tout et pionnier.',
+          'Métiers croisés dans les couples.',
+          'Alphabétisation, signatures et propriété ou émancipation.',
+      ],
+      '7. Clins d’œil historiques, climatiques et visuels' => [
+          'Contemporains de l’Histoire et ancêtre entre deux mondes.',
+          'Guerres, épidémies, météo et photo de famille impossible.',
+          'Métaphores vertigineuses et graphiques ludiques.',
+      ],
+      '8. Santé et qualité de l’arbre généalogique' => [
+          'Maintenance, sauvegardes et vérification croisée avec d’autres arbres.',
+      ],
+  ];
+  ?>
+  <details class="ppds-stat-roadmap mt-3">
+    <summary>Feuille de route — indicateurs non calculés</summary>
+    <p class="small text-muted">Ces indicateurs seront ajoutés lorsque les données GEDCOM ou les sources nécessaires seront disponibles.</p>
+    <div class="row">
+      <?php foreach ($ppdsRoadmap as $label => $items) : ?>
+        <div class="col-md-6 mb-3">
+          <h3 class="h6"><?= e($label) ?></h3>
+          <ul>
+            <?php foreach ($items as $item) : ?>
+              <li><?= e($item) ?></li>
+            <?php endforeach; ?>
+          </ul>
+        </div>
+      <?php endforeach; ?>
+    </div>
+  </details>
 <?php endif; ?>
 </div>

@@ -59,13 +59,3 @@
     <?php $ppdsMetricList($statistics['mobility']); ?>
   </section>
 <?php endif; ?>
-
-<?php if (($statistics['professions'] ?? null) !== null) : ?>
-  <section class="mt-4">
-    <div class="ppds-stat-title">
-      <h3 class="h5 mb-0">Professions</h3>
-      <?php $ppdsNote('professions', 'Les professions sont regroupées après normalisation des libellés OCCU. Seuls les nombres d’occurrence et les pourcentages sont affichés, sans identifier les personnes.'); ?>
-    </div>
-    <?php $ppdsMetricList($statistics['professions']); ?>
-  </section>
-<?php endif; ?>

@@ -1,3 +1,61 @@
+<?php if (($statistics['health'] ?? null) !== null) : ?>
+  <?php $health = $statistics['health']; ?>
+  <section class="mt-3">
+    <div class="ppds-stat-title">
+      <h3 class="h5 mb-0">Santé de l’arbre</h3>
+      <?php $ppdsNote('health', 'Ces indicateurs signalent des points à vérifier et ne constituent pas un diagnostic définitif.'); ?>
+    </div>
+
+    <?php if ($health['total'] === 0) : ?>
+      <div class="alert alert-info">Aucune fiche visible ne permet de calculer le diagnostic.</div>
+    <?php else : ?>
+      <div class="row">
+        <div class="col-md-6 mb-3">
+          <div class="card h-100">
+            <div class="card-body">
+              <h4 class="h6 text-muted">Fiches complètes</h4>
+              <p class="display-6 mb-1"><?= e($health['complete_rate']) ?> %</p>
+              <p class="small text-muted mb-0">Nom, date de naissance et lieu de naissance renseignés.</p>
+            </div>
+          </div>
+        </div>
+        <div class="col-md-6 mb-3">
+          <div class="card h-100">
+            <div class="card-body">
+              <h4 class="h6 text-muted">Individus sourcés</h4>
+              <p class="display-6 mb-1"><?= e($health['source_rate']) ?> %</p>
+              <p class="small text-muted mb-0">Au moins une citation de source sur la fiche.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="table-responsive">
+        <table class="table table-sm">
+          <tbody>
+            <tr><th>Fiches sans nom</th><td><?= e($health['missing_name']) ?></td></tr>
+            <tr><th>Fiches sans date de naissance</th><td><?= e($health['missing_birth_date']) ?></td></tr>
+            <tr><th>Fiches sans lieu de naissance</th><td><?= e($health['missing_birth_place']) ?></td></tr>
+            <tr><th>Données inconnues (naissance exacte, décès, profession)</th><td><?= e($health['unknown']) ?> (<?= e($health['unknown_rate']) ?> %)</td></tr>
+            <tr><th>Individus isolés</th><td><?= e($health['isolated']) ?></td></tr>
+            <tr>
+              <th>
+                Groupes de doublons possibles
+                <?php $ppdsNote('duplicates', 'Les doublons possibles et les naissances rapprochées doivent être vérifiés manuellement ; ces derniers peuvent correspondre à des naissances multiples.'); ?>
+              </th>
+              <td><?= e($health['duplicates']) ?></td>
+            </tr>
+            <tr><th>Décès avant la naissance</th><td><?= e($health['death_before_birth']) ?></td></tr>
+            <tr><th>Mariages avant la naissance d’un époux</th><td><?= e($health['marriage_before_birth']) ?></td></tr>
+            <tr><th>Familles avec un parent né après son enfant</th><td><?= e($health['parent_after_child']) ?></td></tr>
+            <tr><th>Naissances rapprochées à vérifier</th><td><?= e($health['close_births']) ?></td></tr>
+          </tbody>
+        </table>
+      </div>
+    <?php endif; ?>
+  </section>
+<?php endif; ?>
+
 <?php if (($statistics['quality'] ?? null) !== null) : ?>
   <?php $quality = $statistics['quality']; ?>
   <section class="mt-4">
@@ -131,41 +189,5 @@
         </tbody>
       </table>
     </div>
-  </section>
-<?php endif; ?>
-
-<?php if (($statistics['branches_detail'] ?? null) !== null) : ?>
-  <?php $branches = $statistics['branches_detail']; ?>
-  <section class="mt-4">
-    <div class="ppds-stat-title">
-      <h3 class="h5 mb-0">Documentation des branches</h3>
-      <?php $ppdsNote('branches', 'Lignées détectées à partir des familles visibles. Une personne peut appartenir à plusieurs branches ; les très vastes sont limitées.'); ?>
-    </div>
-    <?php if ($branches['rows'] === []) : ?>
-      <p class="text-muted">Les liens familiaux visibles ne permettent pas de distinguer de branches.</p>
-    <?php else : ?>
-      <div class="table-responsive">
-        <table class="table table-sm">
-          <thead><tr><th>Branche</th><th>Personnes</th><th>Sourcées</th><th>Taux de sources</th></tr></thead>
-          <tbody>
-            <?php foreach ($branches['rows'] as $row) : ?>
-              <tr><th><?= e($row['label']) ?></th><td><?= e($row['total']) ?></td><td><?= e($row['sourced']) ?></td><td><?= e($row['source_rate']) ?> %</td></tr>
-            <?php endforeach ?>
-          </tbody>
-        </table>
-      </div>
-    <?php endif; ?>
-    <p class="small text-muted">Lignées détectées à partir des familles visibles ; une personne peut appartenir à plusieurs branches.</p>
-    <?php if ($branches['limited']) : ?><p class="small text-muted">Certaines lignées très vastes ont été limitées pour conserver des temps de calcul raisonnables.</p><?php endif; ?>
-  </section>
-<?php endif; ?>
-
-<?php if (($statistics['acts_sources'] ?? null) !== null) : ?>
-  <section class="mt-4">
-    <div class="ppds-stat-title">
-      <h3 class="h5 mb-0">Actes, dates et témoins</h3>
-      <?php $ppdsNote('acts-sources', 'Le trio recherche des sources contenant les mots acte, état civil, registre ou paroiss. Une date exacte contient jour, mois et année. Les témoins et parrains sont comptés par nom ; leurs identités ne sont affichées que lorsqu’un membre consulte un lot réservé aux membres.'); ?>
-    </div>
-    <?php $ppdsMetricList($statistics['acts_sources']); ?>
   </section>
 <?php endif; ?>
