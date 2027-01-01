@@ -7,3 +7,12 @@
     <?php $ppdsMetricList($statistics['technical_records']); ?>
   </section>
 <?php endif; ?>
+<?php if (!empty($statistics['extended_records']['curiosities'])) : ?>
+  <section class="mt-4">
+    <div class="ppds-stat-title">
+      <h3 class="h5 mb-0">Indicateurs avancés</h3>
+      <?php $ppdsNote('extended-curiosities', 'Indicateurs avancés de la rubrique curiosities. Une valeur vide signale une donnée, un réglage ou une source manquante.'); ?>
+    </div>
+    <?php $ppdsMetricList($statistics['extended_records']['curiosities']); ?>
+  </section>
+<?php endif; ?>
