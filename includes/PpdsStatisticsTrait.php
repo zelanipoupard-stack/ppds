@@ -90,11 +90,16 @@ trait PpdsStatisticsTrait
         }
 
         $this->layout = 'layouts/default';
+        $query_params = $request->getQueryParams();
+        $active_theme = $query_params['theme'] ?? 'overview';
 
         return $this->viewResponse($this->name() . '::statistics', [
             'title' => I18N::translate('Statistiques de l’arbre'),
             'tree' => $tree,
             'statistics' => $this->ppdsStatisticsData($tree),
+            'statistics_url' => $this->ppdsUrl(self::ROUTE_STATISTICS_URL, ['tree' => $tree->name()]),
+            'active_theme' => is_string($active_theme) ? $active_theme : 'overview',
+            'member_view' => Auth::check(),
             'settings_url' => Auth::isAdmin()
                 ? $this->ppdsUrl(self::PPDS_ROUTE_SETTINGS_URL, ['tree' => $tree->name()])
                 : '',
@@ -120,6 +125,10 @@ trait PpdsStatisticsTrait
             'spouse_counts' => null,
             'grandparent_ages' => null,
             'childless' => null,
+            'parental_ages' => null,
+            'sources_by_century' => null,
+            'completeness_matrix' => null,
+            'birth_calendar' => null,
         ];
         $needs_records = false;
 
@@ -179,6 +188,7 @@ trait PpdsStatisticsTrait
 
         if ($this->ppdsStatisticsCanView('ages')) {
             $this->ppdsStatisticsAddAgeCards($data['cards'], $individuals, $families);
+            $data['parental_ages'] = $this->ppdsStatisticsParentalAges($individuals, $families);
         }
 
         if ($this->ppdsStatisticsCanView('names')) {
@@ -188,6 +198,7 @@ trait PpdsStatisticsTrait
 
         if ($this->ppdsStatisticsCanView('calendar')) {
             $data['calendar'] = $this->ppdsStatisticsCalendar($individuals, $families);
+            $data['birth_calendar'] = $this->ppdsStatisticsBirthCalendar($individuals);
         }
 
         if ($this->ppdsStatisticsCanView('places')) {
@@ -204,10 +215,12 @@ trait PpdsStatisticsTrait
 
         if ($this->ppdsStatisticsCanView('quality')) {
             $data['quality'] = $this->ppdsStatisticsQuality($individuals, $families);
+            $data['completeness_matrix'] = $this->ppdsStatisticsCompletenessMatrix($individuals, $families, $this->ppdsStatisticsCanView('sources'));
         }
 
         if ($this->ppdsStatisticsCanView('sources')) {
             $data['sources_detail'] = $this->ppdsStatisticsSources($individuals, $families);
+            $data['sources_by_century'] = $this->ppdsStatisticsSourcesByCentury($individuals);
         }
 
         if ($this->ppdsStatisticsCanView('branches')) {
@@ -650,6 +663,115 @@ trait PpdsStatisticsTrait
         return $result;
     }
 
+    private function ppdsStatisticsBirthCalendar(array $individuals): array
+    {
+        $months = ['Jan', 'Fév', 'Mar', 'Avr', 'Mai', 'Juin', 'Juil', 'Août', 'Sep', 'Oct', 'Nov', 'Dec'];
+        $groups = [];
+
+        foreach ($individuals as $person) {
+            $birth = $person['birth'] ?? null;
+
+            if ($birth === null || !$birth->isOK()) {
+                continue;
+            }
+
+            $year = $birth->gregorianYear();
+
+            if ($year <= 0) {
+                continue;
+            }
+
+            $century = intdiv($year - 1, 100) + 1;
+
+            if (!isset($groups[$century])) {
+                $groups[$century] = [
+                    'label' => $century === 1 ? '1er siècle' : $century . 'e siècle',
+                    'cells' => array_fill(0, 12, 0),
+                    'unknown' => 0,
+                    'total' => 0,
+                ];
+            }
+
+            $groups[$century]['total']++;
+            $date_text = (string) ($person['birth_date_text'] ?? '');
+
+            if ($date_text === '' && !empty($person['birth_events'])) {
+                $date_text = (string) ($person['birth_events'][0]['date_text'] ?? '');
+            }
+
+            $month = $this->ppdsStatisticsMonth($date_text);
+
+            if ($month === null) {
+                $groups[$century]['unknown']++;
+            } else {
+                $groups[$century]['cells'][$month - 1]++;
+            }
+        }
+
+        ksort($groups);
+        $maximum = 1;
+
+        foreach ($groups as $group) {
+            foreach ($group['cells'] as $value) {
+                $maximum = max($maximum, $value);
+            }
+        }
+
+        $rows = [];
+
+        foreach ($groups as $group) {
+            $cells = [];
+
+            foreach ($group['cells'] as $value) {
+                $cells[] = [
+                    'value' => $value,
+                    'level' => $value === 0 ? 0 : max(1, (int) ceil(4 * $value / $maximum)),
+                ];
+            }
+
+            $rows[] = [
+                'label' => $group['label'],
+                'cells' => $cells,
+                'unknown' => $group['unknown'],
+                'total' => $group['total'],
+            ];
+        }
+
+        return ['months' => $months, 'rows' => $rows];
+    }
+
+    private function ppdsStatisticsMonth(string $text): ?int
+    {
+        $text = mb_strtoupper($text);
+        $months = [
+            'JANV' => 1,
+            'JAN' => 1,
+            'FEV' => 2,
+            'FEB' => 2,
+            'MAR' => 3,
+            'AVR' => 4,
+            'APR' => 4,
+            'MAI' => 5,
+            'MAY' => 5,
+            'JUN' => 6,
+            'JUL' => 7,
+            'AOU' => 8,
+            'AUG' => 8,
+            'SEP' => 9,
+            'OCT' => 10,
+            'NOV' => 11,
+            'DEC' => 12,
+        ];
+
+        foreach ($months as $abbreviation => $month) {
+            if (preg_match('/\b' . $abbreviation . '\b/u', $text) === 1) {
+                return $month;
+            }
+        }
+
+        return null;
+    }
+
     private function ppdsStatisticsQuality(array $individuals, array $families): array
     {
         $dates = [
@@ -743,6 +865,47 @@ trait PpdsStatisticsTrait
         ];
     }
 
+    private function ppdsStatisticsCompletenessMatrix(array $individuals, array $families, bool $include_sources = true): array
+    {
+        $rows = [
+            'birth' => ['label' => 'Naissances', 'total' => 0, 'date' => 0, 'place' => 0, 'source' => 0],
+            'marriage' => ['label' => 'Mariages', 'total' => 0, 'date' => 0, 'place' => 0, 'source' => 0],
+            'death' => ['label' => 'Décès', 'total' => 0, 'date' => 0, 'place' => 0, 'source' => 0],
+        ];
+
+        foreach ($this->ppdsStatisticsAllEvents($individuals, $families) as $event) {
+            $type = $event['type'];
+            $rows[$type]['total']++;
+
+            if (($event['date'] ?? null) !== null && $event['date']->isOK()) {
+                $rows[$type]['date']++;
+            }
+
+            if (trim((string) ($event['place'] ?? '')) !== '') {
+                $rows[$type]['place']++;
+            }
+
+            if ($include_sources && !empty($event['source'])) {
+                $rows[$type]['source']++;
+            }
+        }
+
+        foreach ($rows as &$row) {
+            foreach (['date', 'place'] as $field) {
+                $row[$field . '_rate'] = $this->ppdsStatisticsRate($row[$field], $row['total']);
+            }
+
+            $row['source_rate'] = $include_sources ? $this->ppdsStatisticsRate($row['source'], $row['total']) : null;
+
+            if (!$include_sources) {
+                $row['source'] = null;
+            }
+        }
+        unset($row);
+
+        return array_values($rows);
+    }
+
     private function ppdsStatisticsSources(array $individuals, array $families): array
     {
         $events = [
@@ -790,6 +953,48 @@ trait PpdsStatisticsTrait
             'individual_rate' => $this->ppdsStatisticsRate($individual_sourced, $total),
             'average_sources' => $total > 0 ? round($source_count / $total, 2) : 0.0,
         ];
+    }
+
+    private function ppdsStatisticsSourcesByCentury(array $individuals): array
+    {
+        $groups = [];
+
+        foreach ($individuals as $person) {
+            $birth = $person['birth'] ?? null;
+
+            if ($birth === null || !$birth->isOK()) {
+                continue;
+            }
+
+            $year = $birth->gregorianYear();
+
+            if ($year <= 0) {
+                continue;
+            }
+
+            $century = intdiv($year - 1, 100) + 1;
+            $groups[$century]['total'] = ($groups[$century]['total'] ?? 0) + 1;
+
+            if (!empty($person['source']) || (int) ($person['source_count'] ?? 0) > 0) {
+                $groups[$century]['sourced'] = ($groups[$century]['sourced'] ?? 0) + 1;
+            }
+        }
+
+        ksort($groups);
+        $rows = [];
+
+        foreach ($groups as $century => $group) {
+            $total = $group['total'];
+            $sourced = $group['sourced'] ?? 0;
+            $rows[] = [
+                'label' => $century === 1 ? '1er siècle' : $century . 'e siècle',
+                'total' => $total,
+                'sourced' => $sourced,
+                'rate' => $this->ppdsStatisticsRate($sourced, $total),
+            ];
+        }
+
+        return $rows;
     }
 
     private function ppdsStatisticsPlaces(array $individuals, array $families): array
@@ -1038,6 +1243,97 @@ trait PpdsStatisticsTrait
         }
 
         return $date->julianDay();
+    }
+
+    private function ppdsStatisticsGenerationMap(array $individuals, array $families): array
+    {
+        $relations = $this->ppdsStatisticsRelations($individuals, $families);
+        $parents = $relations['parents'];
+        $generations = [];
+        $visiting = [];
+
+        $resolve = function (string $xref) use (&$resolve, &$generations, &$visiting, $parents): int {
+            if (isset($generations[$xref])) {
+                return $generations[$xref];
+            }
+
+            if (isset($visiting[$xref])) {
+                return 1;
+            }
+
+            $visiting[$xref] = true;
+            $level = 0;
+
+            foreach (array_keys($parents[$xref] ?? []) as $parent) {
+                $level = max($level, $resolve((string) $parent));
+            }
+
+            unset($visiting[$xref]);
+
+            return $generations[$xref] = $level + 1;
+        };
+
+        foreach (array_keys($individuals) as $xref) {
+            $resolve((string) $xref);
+        }
+
+        return $generations;
+    }
+
+    private function ppdsStatisticsParentalAges(array $individuals, array $families): array
+    {
+        $generations = $this->ppdsStatisticsGenerationMap($individuals, $families);
+        $ages = [];
+        $seen = [];
+
+        foreach ($families as $family) {
+            $children = $this->ppdsStatisticsFamilyChildren($family, $individuals);
+
+            foreach ($children as $child) {
+                $child_day = $this->ppdsStatisticsExactDay($child['birth'] ?? null);
+
+                if ($child_day === null) {
+                    continue;
+                }
+
+                foreach ($this->ppdsStatisticsFamilySpouses($family, $individuals) as $parent) {
+                    $key = $parent['xref'] . '|' . $child['xref'];
+
+                    if (isset($seen[$key])) {
+                        continue;
+                    }
+
+                    $seen[$key] = true;
+                    $parent_day = $this->ppdsStatisticsExactDay($parent['birth'] ?? null);
+
+                    if ($parent_day === null) {
+                        continue;
+                    }
+
+                    $age = ($child_day - $parent_day) / 365.25;
+
+                    if ($age < 15 || $age > 70) {
+                        continue;
+                    }
+
+                    $generation = $generations[$parent['xref']] ?? 1;
+                    $ages[$generation][] = $age;
+                }
+            }
+        }
+
+        ksort($ages);
+        $rows = [];
+
+        foreach ($ages as $generation => $values) {
+            $rows[] = [
+                'label' => 'Génération ' . $generation,
+                'total' => count($values),
+                'average' => round(array_sum($values) / count($values), 1),
+            ];
+        }
+
+        return $rows;
     }
 
     private function ppdsStatisticsDurableMarriages(array $individuals, array $families): array
