@@ -2,6 +2,8 @@
 
 Module tout-en-un pour **webtrees 2.2.9** (PHP 8.3 ou supérieur).
 
+> **Conçu pour les pages perso Free :** PPDS est développé principalement pour un site webtrees hébergé sur les pages personnelles Free. L’hébergement partagé peut limiter le CPU, la mémoire, le temps d’exécution PHP et les droits d’écriture ; ces limites dépendent du compte et de l’offre Free.
+
 > **Attention :** l’édition des coordonnées depuis l’annuaire modifie les faits GEDCOM d’une personne via les mécanismes de changements en attente de webtrees. Faites une sauvegarde de votre arbre avant de modifier des coordonnées.
 
 ## Téléchargement
@@ -40,6 +42,7 @@ Depuis le dépôt GitHub, utilisez **Code → Download ZIP**, puis extrayez l’
 
 - **webtrees 2.2.9** et **PHP 8.3 ou supérieur**.
 - **Aucune dépendance Composer :** le module est autonome.
+- **Pages perso Free :** le module ne repose ni sur cron, ni sur shell, ni sur l’installation de paquets système. Les ressources partagées peuvent imposer de réduire les calculs, notamment les statistiques sur un grand arbre.
 - **Navigateur familial :** l’option d’ordre personnalisé utilise le module natif « Family navigator » de webtrees ; il doit être activé.
 - **Éventail des ancêtres :** utilise le module `webtrees-fan-chart` s’il est installé ; sans lui, cette fonctionnalité est masquée.
 - **Statistiques enrichies :** le lien vers les statistiques est configurable dans les préférences PPDS et n’est pas indispensable au fonctionnement de base.
@@ -71,6 +74,8 @@ Les réglages du module sont enregistrés dans webtrees ; ils ne sont pas perdus
 
 - **Le module n’apparaît pas :** vérifiez que le dossier s’appelle `ppds/` et se trouve dans `modules_v4/`, que les fichiers PHP sont lisibles et que le cache webtrees a été vidé.
 - **Erreur PHP ou page blanche :** vérifiez la version de webtrees et de PHP, puis consultez les logs de l’hébergeur. Restaurez la sauvegarde si nécessaire.
+- **Page lente ou erreur de temps d’exécution :** sur Free, désactivez les indicateurs statistiques non nécessaires et testez sur une copie de l’arbre. Vérifiez aussi les limites de votre compte auprès de l’hébergeur.
+- **Téléversement impossible :** vérifiez que le dossier `public/` peut être écrit par webtrees ; les permissions disponibles dépendent de l’offre Free.
 - **La carte reste vide :** vérifiez l’accès à `unpkg.com` et aux tuiles OpenStreetMap, ainsi que les bloqueurs de contenu du navigateur.
 - **L’annuaire est vide :** vérifiez que des personnes vivantes sont visibles avec vos droits, qu’elles ont au moins 16 ans et que leurs coordonnées sont renseignées.
 - **La modification des coordonnées est impossible :** votre compte doit avoir le droit de modifier la fiche webtrees correspondante. Les modifications passent par les changements en attente.
