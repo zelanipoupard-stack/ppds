@@ -104,7 +104,25 @@ trait PpdsStatisticsExtendedTrait
                 $sex = in_array($person['sex'] ?? 'U', ['M', 'F'], true) ? $person['sex'] : 'U';
                 $by_century[$century]['all'][] = $age;
                 $by_century[$century][$sex][] = $age;
-                $group = $age < 5 ? 0 : $age < 15 ? 1 : $age < 25 ? 2 : $age < 35 ? 3 : $age < 45 ? 4 : $age < 55 ? 5 : $age < 65 ? 6 : $age < 75 ? 7 : 8;
+                if ($age < 5) {
+                    $group = 0;
+                } elseif ($age < 15) {
+                    $group = 1;
+                } elseif ($age < 25) {
+                    $group = 2;
+                } elseif ($age < 35) {
+                    $group = 3;
+                } elseif ($age < 45) {
+                    $group = 4;
+                } elseif ($age < 55) {
+                    $group = 5;
+                } elseif ($age < 65) {
+                    $group = 6;
+                } elseif ($age < 75) {
+                    $group = 7;
+                } else {
+                    $group = 8;
+                }
                 $age_groups[$group]++;
             }
 
@@ -679,7 +697,15 @@ trait PpdsStatisticsExtendedTrait
 
             $month = $parts[1];
             $day = $parts[2];
-            $season = in_array($month, [12, 1, 2], true) ? 'Hiver' : in_array($month, [3, 4, 5], true) ? 'Printemps' : in_array($month, [6, 7, 8], true) ? 'Été' : 'Automne';
+            if (in_array($month, [12, 1, 2], true)) {
+                $season = 'Hiver';
+            } elseif (in_array($month, [3, 4, 5], true)) {
+                $season = 'Printemps';
+            } elseif (in_array($month, [6, 7, 8], true)) {
+                $season = 'Été';
+            } else {
+                $season = 'Automne';
+            }
             $seasons[$type][$season]++;
             $key = sprintf('%02d-%02d', $month, $day);
 
