@@ -31,6 +31,19 @@ $ppdsBarList = static function (array $items): void {
         <?php
     }
 };
+$ppdsMetricList = static function (array $rows): void {
+    ?>
+    <div class="table-responsive">
+      <table class="table table-sm">
+        <tbody>
+          <?php foreach ($rows as $row) : ?>
+            <tr><th><?= e($row['label']) ?></th><td><?= e($row['value']) ?></td><td><?= e($row['detail']) ?></td></tr>
+          <?php endforeach ?>
+        </tbody>
+      </table>
+    </div>
+    <?php
+};
 $themes = [
     'overview' => ['label' => 'Vue d’ensemble'],
     'generations' => ['label' => 'Générations'],

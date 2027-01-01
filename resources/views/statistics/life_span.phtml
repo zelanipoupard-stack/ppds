@@ -122,3 +122,13 @@
     <?php endif; ?>
   </section>
 <?php endif; ?>
+
+<?php if (($statistics['calendar_records'] ?? null) !== null) : ?>
+  <section class="mt-4">
+    <div class="ppds-stat-title">
+      <h3 class="h5 mb-0">Calendrier et curiosités</h3>
+      <?php $ppdsNote('calendar-records', 'Les jours fériés retenus sont le 1er janvier, le 1er mai, le 8 mai, le 14 juillet, le 11 novembre et le 25 décembre. Une année répétitive contient au maximum deux chiffres distincts. Les jours de semaine sont calculés avec des dates exactes.'); ?>
+    </div>
+    <?php $ppdsMetricList($statistics['calendar_records']); ?>
+  </section>
+<?php endif; ?>

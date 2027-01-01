@@ -1222,6 +1222,12 @@ FWSEPIA;
         'spouses' => 'members',
         'grand_age' => 'members',
         'childless' => 'members',
+        'records' => 'members',
+        'name_records' => 'members',
+        'mobility' => 'members',
+        'calendar_records' => 'members',
+        'tree_structure' => 'members',
+        'acts_sources' => 'members',
     ];
 
 
