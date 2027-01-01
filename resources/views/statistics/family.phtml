@@ -187,3 +187,12 @@ use Fisharebest\Webtrees\I18N;
     <?php $ppdsMetricList($statistics['acts_sources']); ?>
   </section>
 <?php endif; ?>
+<?php if (!empty($statistics['extended_records']['family'])) : ?>
+  <section class="mt-4">
+    <div class="ppds-stat-title">
+      <h3 class="h5 mb-0">Indicateurs avancés</h3>
+      <?php $ppdsNote('extended-family', 'Indicateurs avancés de la rubrique family. Une valeur vide signale une donnée, un réglage ou une source manquante.'); ?>
+    </div>
+    <?php $ppdsMetricList($statistics['extended_records']['family']); ?>
+  </section>
+<?php endif; ?>

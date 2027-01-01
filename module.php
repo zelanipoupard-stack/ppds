@@ -78,6 +78,7 @@ require_once __DIR__ . '/includes/PpdsContactLinksTrait.php';
 require_once __DIR__ . '/includes/PpdsUploadsTrait.php';
 require_once __DIR__ . '/includes/PpdsMissingTrait.php';
 require_once __DIR__ . '/includes/PpdsStatisticsTrait.php';
+require_once __DIR__ . '/includes/PpdsStatisticsExtendedTrait.php';
 require_once __DIR__ . '/includes/PpdsAnnuaireScanTrait.php';
 require_once __DIR__ . '/includes/PpdsAnnuairePageTrait.php';
 require_once __DIR__ . '/includes/PpdsAnnuaireAddressTrait.php';
@@ -112,6 +113,7 @@ return new class extends MinimalTheme implements ModuleCustomInterface, ModuleBl
     use PpdsUploadsTrait;
     use PpdsMissingTrait;
     use PpdsStatisticsTrait;
+    use PpdsStatisticsExtendedTrait;
     use PpdsAnnuaireScanTrait;
     use PpdsAnnuairePageTrait;
     use PpdsAnnuaireAddressTrait;
@@ -1232,6 +1234,7 @@ FWSEPIA;
         'professions' => 'members',
         'generation_records' => 'members',
         'technical_records' => 'members',
+        'extended_records' => 'members',
     ];
 
 

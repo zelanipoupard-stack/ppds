@@ -168,50 +168,44 @@ $visible_themes = array_filter($themes, static fn (array $theme): bool => trim($
   <?php
   $ppdsRoadmap = [
       '1. Démographie, longévité et records d’âge' => [
-          'Espérance de vie et mortalité infantile par siècle, sexe et région ; pyramide des âges.',
-          'Âge moyen au mariage, unions précoces ou tardives et remariages détaillés.',
-          'Fécondité, intervalles entre naissances, jumeaux et naissances multiples.',
-          'Générations croisées, paradoxes et chaînes d’âge.',
-          'Âge du chercheur et comparaison des vies sauvées par la médecine.',
+          'Année de naissance du chercheur à renseigner.',
+          'Références médicales pour une comparaison causale des vies sauvées.',
+          'Calcul croisé fiable des générations et paradoxes.',
       ],
       '2. Famille, structure de l’arbre et liens sociaux' => [
-          'Champion d’implexe, génération charnière et forme détaillée des branches.',
-          'Mariages croisés, mariage éclair et longues fiançailles.',
-          'Couples voisins, cousins potentiels et noms éteints.',
+          'Dates de contrat de mariage et de fiançailles.',
+          'Liste externe des cousins célèbres.',
+          'Estimation prudente des descendants directs sur les grandes lignées.',
       ],
       '3. Géographie, mobilité et territoires' => [
-          'Kilomètre zéro, ancêtre voyageur et plus petite ou plus grande distance.',
-          'Fidélité au village, contraste rural/urbain et point aveugle.',
-          'Toponymie et distance à pied entre villages.',
+          'Coordonnées de l’utilisateur.',
+          'Classification rural/urbain et base des grandes villes.',
+          'Moteur routier et lieux structurés des témoins.',
       ],
       '4. Temps, calendrier et coïncidences numériques' => [
-          'Saisonnalité, heures, fêtes patronales et calendrier républicain.',
-          'Dates symétriques, anniversaires communs et effet domino des quantièmes.',
-          'Pleine lune et années sans mariage.',
+          'Heures normalisées, locale des fêtes patronales et type civil/religieux.',
+          'Conversion du calendrier républicain et données de pleine lune.',
       ],
       '5. Noms de famille, prénoms et écritures' => [
-          'Transmission aux parrains et marraines, prénoms secrets et homonymes contemporains.',
-          'Jeux de lettres, couples en miroir, étymologie et orthographes caméléons.',
-          'Longévité des prénoms et patronymes.',
+          'Liens structurés avec les parrains et marraines.',
+          'Dictionnaires étymologiques et variantes masculine/féminine.',
       ],
       '6. Métiers, alphabétisation et vie quotidienne' => [
-          'Dynasties professionnelles, touche-à-tout et pionnier.',
-          'Métiers croisés dans les couples.',
-          'Alphabétisation, signatures et propriété ou émancipation.',
+          'Signatures ou croix des actes.',
+          'Actes notariés, biens et dates de départ du foyer.',
       ],
       '7. Clins d’œil historiques, climatiques et visuels' => [
-          'Contemporains de l’Histoire et ancêtre entre deux mondes.',
-          'Guerres, épidémies, météo et photo de famille impossible.',
-          'Métaphores vertigineuses et graphiques ludiques.',
+          'Contenu du jeu du vrai ou faux.',
+          'Jeux de données historiques et climatiques plus complets.',
       ],
       '8. Santé et qualité de l’arbre généalogique' => [
-          'Maintenance, sauvegardes et vérification croisée avec d’autres arbres.',
+          'Sauvegarde locale, export GEDCOM et comparaison avec un autre arbre.',
       ],
   ];
   ?>
   <details class="ppds-stat-roadmap mt-3">
     <summary>Feuille de route — indicateurs non calculés</summary>
-    <p class="small text-muted">Ces indicateurs seront ajoutés lorsque les données GEDCOM ou les sources nécessaires seront disponibles.</p>
+    <p class="small text-muted">Les points suivants nécessitent encore des données, des réglages ou des sources externes.</p>
     <div class="row">
       <?php foreach ($ppdsRoadmap as $label => $items) : ?>
         <div class="col-md-6 mb-3">

@@ -141,7 +141,7 @@ trait PpdsStatisticsTrait
         $version = $this->ppdsStatisticsChangeVersion($tree);
         $root = trim((string) $tree->getPreference('PEDIGREE_ROOT_ID'));
 
-        return 'ppds-statistics|' . $tree->id() . '|' . Auth::accessLevel($tree) . '|' . (Auth::check() ? 'member' : 'visitor') . '|' . I18N::languageTag() . '|' . md5(serialize($settings)) . '|' . md5($root) . '|' . $version . '|' . date('Y') . '|' . (int) filemtime(__FILE__);
+        return 'ppds-statistics|' . $tree->id() . '|' . Auth::accessLevel($tree) . '|' . (Auth::check() ? 'member' : 'visitor') . '|' . I18N::languageTag() . '|' . md5(serialize($settings)) . '|' . md5($root) . '|' . $version . '|' . date('Y') . '|' . (int) filemtime(__FILE__) . '|' . (int) filemtime(__DIR__ . '/PpdsStatisticsExtendedTrait.php');
     }
 
     private function ppdsStatisticsChangeVersion(Tree $tree): string
@@ -189,6 +189,7 @@ trait PpdsStatisticsTrait
             'professions' => null,
             'generation_records' => null,
             'technical_records' => null,
+            'extended_records' => null,
             'weekday_century' => null,
         ];
         $needs_records = false;
@@ -325,6 +326,10 @@ trait PpdsStatisticsTrait
             $data['technical_records'] = $this->ppdsStatisticsTechnicalRecords($individuals, $families);
         }
 
+        if ($this->ppdsStatisticsCanView('extended_records')) {
+            $data['extended_records'] = $this->ppdsStatisticsExtendedRecords($individuals, $families);
+        }
+
         $hero = [];
 
         if ($this->ppdsStatisticsCanView('individuals')) {
@@ -455,6 +460,7 @@ trait PpdsStatisticsTrait
                 'media_count' => $this->ppdsStatisticsMediaCount($gedcom),
                 'officiants' => $this->ppdsStatisticsNamedLinks($gedcom, ['OFFI']),
                 'occupation' => $this->ppdsStatisticsOccupation($gedcom),
+                'occupations' => $this->ppdsStatisticsOccupations($gedcom),
                 'source' => $source_count > 0,
                 'source_count' => $source_count,
                 'witnesses' => $this->ppdsStatisticsNamedLinks($gedcom),
@@ -571,6 +577,23 @@ trait PpdsStatisticsTrait
         }
 
         return '';
+    }
+
+    private function ppdsStatisticsOccupations(string $gedcom): array
+    {
+        $occupations = [];
+
+        if (preg_match_all('/\n1 OCCU\s+([^\r\n]+)/', $gedcom, $matches) !== false) {
+            foreach ($matches[1] as $occupation) {
+                $occupation = trim((string) preg_replace('/\s+/u', ' ', $occupation));
+
+                if ($occupation !== '') {
+                    $occupations[] = $occupation;
+                }
+            }
+        }
+
+        return array_values(array_unique($occupations));
     }
 
     private function ppdsStatisticsSex(string $gedcom): string

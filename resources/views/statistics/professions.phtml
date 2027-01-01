@@ -7,3 +7,12 @@
     <?php $ppdsMetricList($statistics['professions']); ?>
   </section>
 <?php endif; ?>
+<?php if (!empty($statistics['extended_records']['professions'])) : ?>
+  <section class="mt-4">
+    <div class="ppds-stat-title">
+      <h3 class="h5 mb-0">Indicateurs avancés</h3>
+      <?php $ppdsNote('extended-professions', 'Indicateurs avancés de la rubrique professions. Une valeur vide signale une donnée, un réglage ou une source manquante.'); ?>
+    </div>
+    <?php $ppdsMetricList($statistics['extended_records']['professions']); ?>
+  </section>
+<?php endif; ?>
