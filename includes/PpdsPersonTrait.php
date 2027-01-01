@@ -27,11 +27,11 @@ trait PpdsPersonTrait
             $parts = [];
 
             if ($fact->date()->isOK()) {
-                $parts[] = e($fact->date()->display());
+                $parts[] = $fact->date()->display();
             }
 
             if ($fact->place()->gedcomName() !== '') {
-                $parts[] = $fact->place()->shortName();
+                $parts[] = e($fact->place()->shortName());
             }
 
             if ($parts !== []) {
