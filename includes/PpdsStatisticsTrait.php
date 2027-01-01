@@ -188,6 +188,7 @@ trait PpdsStatisticsTrait
             'acts_sources' => null,
             'professions' => null,
             'generation_records' => null,
+            'technical_records' => null,
             'weekday_century' => null,
         ];
         $needs_records = false;
@@ -320,6 +321,10 @@ trait PpdsStatisticsTrait
             $data['generation_records'] = $this->ppdsStatisticsGenerationRecords($individuals, $families);
         }
 
+        if ($this->ppdsStatisticsCanView('technical_records')) {
+            $data['technical_records'] = $this->ppdsStatisticsTechnicalRecords($individuals, $families);
+        }
+
         $hero = [];
 
         if ($this->ppdsStatisticsCanView('individuals')) {
@@ -406,6 +411,8 @@ trait PpdsStatisticsTrait
             $death = $this->ppdsStatisticsEvent($gedcom, 'DEAT');
             $burial = $this->ppdsStatisticsEvent($gedcom, 'BURI');
             $cremation = $this->ppdsStatisticsEvent($gedcom, 'CREM');
+            $christening = $this->ppdsStatisticsEvent($gedcom, 'CHR');
+            $baptism = $this->ppdsStatisticsEvent($gedcom, 'BAPM');
             $source_count = $this->ppdsStatisticsSourceCount($gedcom);
             $parent_families = $this->ppdsStatisticsLinks($gedcom, ['FAMC']);
             $spouse_families = $this->ppdsStatisticsLinks($gedcom, ['FAMS']);
@@ -438,6 +445,15 @@ trait PpdsStatisticsTrait
                 'burial_events' => $burial['events'],
                 'cremation' => $cremation['date'],
                 'cremation_events' => $cremation['events'],
+                'christening' => $christening['date'],
+                'christening_date_text' => $christening['date_text'],
+                'christening_events' => $christening['events'],
+                'baptism' => $baptism['date'],
+                'baptism_date_text' => $baptism['date_text'],
+                'baptism_events' => $baptism['events'],
+                'alternate_names' => $this->ppdsStatisticsAlternateNames($gedcom),
+                'media_count' => $this->ppdsStatisticsMediaCount($gedcom),
+                'officiants' => $this->ppdsStatisticsNamedLinks($gedcom, ['OFFI']),
                 'occupation' => $this->ppdsStatisticsOccupation($gedcom),
                 'source' => $source_count > 0,
                 'source_count' => $source_count,
@@ -473,6 +489,7 @@ trait PpdsStatisticsTrait
                 'marriage_longitude' => $marriage['longitude'],
                 'marriage_events' => $marriage['events'],
                 'witnesses' => $this->ppdsStatisticsNamedLinks($gedcom),
+                'officiants' => $this->ppdsStatisticsNamedLinks($gedcom, ['OFFI']),
             ];
         }
 
@@ -505,6 +522,48 @@ trait PpdsStatisticsTrait
         ];
     }
 
+    private function ppdsStatisticsAlternateNames(string $gedcom): array
+    {
+        $names = [];
+
+        if (preg_match_all('/\n1 NAME\s+([^\r\n]+)/', $gedcom, $matches) !== false) {
+            foreach (array_slice($matches[1], 1) as $value) {
+                $value = trim($value);
+
+                if ($value === '') {
+                    continue;
+                }
+
+                if (preg_match('/^(.*?)\//u', $value, $parts) === 1) {
+                    $name = trim($parts[1]);
+                } else {
+                    $name = trim(str_replace('/', '', $value));
+                }
+
+                if ($name !== '') {
+                    $names[] = $name;
+                }
+            }
+        }
+
+        if (preg_match_all('/^[1-9] NICK\s+([^\r\n]+)/m', $gedcom, $matches) !== false) {
+            foreach ($matches[1] as $name) {
+                $name = trim(str_replace('/', '', $name));
+
+                if ($name !== '') {
+                    $names[] = $name;
+                }
+            }
+        }
+
+        return array_values(array_unique($names));
+    }
+
+    private function ppdsStatisticsMediaCount(string $gedcom): int
+    {
+        return preg_match_all('/^[1-9] OBJE(?:\s|$)/m', $gedcom, $matches) ?: 0;
+    }
+
     private function ppdsStatisticsOccupation(string $gedcom): string
     {
         if (preg_match('/\n1 OCCU\s+([^\r\n]+)/', $gedcom, $match) === 1) {
@@ -533,11 +592,18 @@ trait PpdsStatisticsTrait
         return preg_match('/^[2-9] SOUR[^\r\n]*(?:acte|état civil|registre|paroiss)/im', $block) === 1;
     }
 
-    private function ppdsStatisticsNamedLinks(string $gedcom): array
+    private function ppdsStatisticsNamedLinks(string $gedcom, array $tags = ['WITN', 'GODP']): array
     {
         $names = [];
+        $tags = array_values(array_filter($tags, static fn (string $tag): bool => $tag !== ''));
 
-        if (preg_match_all('/^[1-9] (?:WITN|GODP)\s+([^\r\n]+)/m', $gedcom, $matches) !== false) {
+        if ($tags === []) {
+            return $names;
+        }
+
+        $pattern = '/^[1-9] (?:' . implode('|', array_map(static fn (string $tag): string => preg_quote($tag, '/'), $tags)) . ')\s+([^\r\n]+)/m';
+
+        if (preg_match_all($pattern, $gedcom, $matches) !== false) {
             foreach ($matches[1] as $name) {
                 $name = trim(str_replace('/', '', $name));
 
@@ -3458,6 +3524,196 @@ trait PpdsStatisticsTrait
             $this->ppdsStatisticsMetric('Trio de sources : naissance, mariage et décès', $total === 0 ? null : $this->ppdsStatisticsRate($trio, $total), '%', $total === 0 ? 'Données insuffisantes' : I18N::number($trio) . ' fiche(s) avec les trois sources'),
             $this->ppdsStatisticsMetric('Fiches avec au moins une date exacte', $total === 0 ? null : $this->ppdsStatisticsRate($exact_dates, $total), '%', $total === 0 ? 'Données insuffisantes' : I18N::number($exact_dates) . ' fiche(s) concernée(s)'),
             $this->ppdsStatisticsMetric('Témoins ou parrains récurrents', $witness_value, $witness_unit, $witness_detail, 0),
+        ];
+    }
+
+    private function ppdsStatisticsTechnicalRecords(array $individuals, array $families): array
+    {
+        $baptism_delays = [];
+
+        foreach ($individuals as $person) {
+            $birth_day = $this->ppdsStatisticsExactDay($person['birth'] ?? null);
+
+            if ($birth_day === null) {
+                continue;
+            }
+
+            $baptism_day = $this->ppdsStatisticsExactDay($person['baptism'] ?? null);
+
+            if ($baptism_day === null) {
+                $baptism_day = $this->ppdsStatisticsExactDay($person['christening'] ?? null);
+            }
+
+            if ($baptism_day === null) {
+                continue;
+            }
+
+            $delay = $baptism_day - $birth_day;
+
+            if ($delay >= 0 && $delay <= 3650) {
+                $baptism_delays[] = $delay;
+            }
+        }
+
+        $unions_by_person = [];
+
+        foreach ($families as $family) {
+            $marriage_day = $this->ppdsStatisticsExactDay($family['marriage'] ?? null);
+            $spouses = $this->ppdsStatisticsFamilySpouses($family, $individuals);
+
+            if ($marriage_day === null || count($spouses) !== 2) {
+                continue;
+            }
+
+            foreach ($spouses as $index => $spouse) {
+                $other = $spouses[1 - $index];
+                $unions_by_person[$spouse['xref']][] = [
+                    'day' => $marriage_day,
+                    'death_day' => $this->ppdsStatisticsExactDay($other['death'] ?? null),
+                ];
+            }
+        }
+
+        $remarriage_delays = [];
+
+        foreach ($unions_by_person as $unions) {
+            usort($unions, static fn (array $a, array $b): int => $a['day'] <=> $b['day']);
+
+            for ($i = 1, $count = count($unions); $i < $count; $i++) {
+                $previous_death = $unions[$i - 1]['death_day'];
+                $current_day = $unions[$i]['day'];
+
+                if ($previous_death === null || $current_day < $previous_death) {
+                    continue;
+                }
+
+                $delay = ($current_day - $previous_death) / 365.25;
+
+                if ($delay >= 0 && $delay <= 150) {
+                    $remarriage_delays[] = $delay;
+                }
+            }
+        }
+
+        $alternate_names = 0;
+        $with_media = 0;
+
+        foreach ($individuals as $person) {
+            if (!empty($person['alternate_names'])) {
+                $alternate_names++;
+            }
+
+            if (!empty($person['media_count'])) {
+                $with_media++;
+            }
+        }
+
+        $relations = $this->ppdsStatisticsRelations($individuals, $families);
+        $families_with_witnesses = 0;
+        $non_family_marriages = 0;
+        $officer_keys = [];
+        $officer_occurrences = 0;
+
+        foreach ($families as $family) {
+            $circle = [];
+
+            foreach ($this->ppdsStatisticsFamilySpouses($family, $individuals) as $spouse) {
+                $circle[$spouse['xref']] = true;
+
+                foreach (array_keys($relations['parents'][$spouse['xref']] ?? []) as $parent_xref) {
+                    $circle[$parent_xref] = true;
+
+                    foreach (array_keys($relations['children'][$parent_xref] ?? []) as $sibling_xref) {
+                        $circle[$sibling_xref] = true;
+                    }
+                }
+            }
+
+            foreach ($this->ppdsStatisticsFamilyChildren($family, $individuals) as $child) {
+                $circle[$child['xref']] = true;
+            }
+
+            $circle_names = [];
+
+            foreach (array_keys($circle) as $xref) {
+                if (!isset($individuals[$xref])) {
+                    continue;
+                }
+
+                $key = $this->ppdsStatisticsNameKey($individuals[$xref]['name'] ?? '');
+
+                if ($key !== '') {
+                    $circle_names[$key] = true;
+                }
+
+                foreach ($individuals[$xref]['alternate_names'] ?? [] as $alternate_name) {
+                    $alternate_key = $this->ppdsStatisticsNameKey($alternate_name);
+
+                    if ($alternate_key !== '') {
+                        $circle_names[$alternate_key] = true;
+                    }
+                }
+            }
+
+            $witnesses = $family['witnesses'] ?? [];
+
+            if ($witnesses !== []) {
+                $families_with_witnesses++;
+            }
+
+            $non_family = false;
+
+            foreach ($witnesses as $witness) {
+                if (preg_match('/^@([^@]+)@$/', $witness, $match) === 1) {
+                    if (!isset($individuals[$match[1]])) {
+                        continue;
+                    }
+
+                    if (!isset($circle[$match[1]])) {
+                        $non_family = true;
+                        break;
+                    }
+
+                    continue;
+                }
+
+                $key = $this->ppdsStatisticsNameKey($witness);
+
+                if ($key !== '' && !isset($circle_names[$key])) {
+                    $non_family = true;
+                    break;
+                }
+            }
+
+            if ($non_family) {
+                $non_family_marriages++;
+            }
+        }
+
+        foreach (array_merge(array_values($individuals), array_values($families)) as $record) {
+            foreach ($record['officiants'] ?? [] as $officiant) {
+                $key = $this->ppdsStatisticsNameKey($officiant);
+
+                if ($key === '') {
+                    continue;
+                }
+
+                $officer_keys[$key] = true;
+                $officer_occurrences++;
+            }
+        }
+
+        $total = count($individuals);
+        $baptism_detail = $this->ppdsStatisticsDetail(count($baptism_delays), 'baptême(s) avec dates exactes');
+
+        return [
+            $this->ppdsStatisticsMetric('Délai moyen baptême–naissance', $baptism_delays === [] ? null : array_sum($baptism_delays) / count($baptism_delays), 'jour(s)', $baptism_detail),
+            $this->ppdsStatisticsMetric('Délai maximal baptême–naissance', $baptism_delays === [] ? null : max($baptism_delays), 'jour(s)', $baptism_detail, 0),
+            $this->ppdsStatisticsMetric('Remariage le plus rapide après un décès', $remarriage_delays === [] ? null : min($remarriage_delays), 'ans', $this->ppdsStatisticsDetail(count($remarriage_delays), 'remariage(s) analysé(s)')),
+            $this->ppdsStatisticsMetric('Fiches avec prénom alternatif ou surnom', $total === 0 ? null : $this->ppdsStatisticsRate($alternate_names, $total), '%', $total === 0 ? 'Données insuffisantes' : I18N::number($alternate_names) . ' fiche(s) sur ' . I18N::number($total)),
+            $this->ppdsStatisticsMetric('Fiches avec média ou document', $total === 0 ? null : $this->ppdsStatisticsRate($with_media, $total), '%', $total === 0 ? 'Données insuffisantes' : I18N::number($with_media) . ' fiche(s) sur ' . I18N::number($total)),
+            $this->ppdsStatisticsMetric('Mariages avec témoin non familial', $families_with_witnesses === 0 ? null : $this->ppdsStatisticsRate($non_family_marriages, $families_with_witnesses), '%', $families_with_witnesses === 0 ? 'Données insuffisantes' : I18N::number($non_family_marriages) . ' mariage(s) sur ' . I18N::number($families_with_witnesses) . ' avec témoin(s)'),
+            $this->ppdsStatisticsMetric('Officiers d’état civil distincts', $officer_occurrences === 0 ? null : count($officer_keys), 'officier(s)', $officer_occurrences === 0 ? 'Données insuffisantes' : I18N::number($officer_occurrences) . ' occurrence(s) avec officier', 0),
         ];
     }
 

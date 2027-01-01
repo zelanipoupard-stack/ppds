@@ -1,0 +1,9 @@
+<?php if (($statistics['technical_records'] ?? null) !== null) : ?>
+  <section class="mt-4">
+    <div class="ppds-stat-title">
+      <h3 class="h5 mb-0">Extensions techniques</h3>
+      <?php $ppdsNote('technical-records', 'Ces indicateurs utilisent les événements CHR/BAPM, les unions multiples, les noms alternatifs et surnoms, les objets multimédias, les témoins et les officiers d’état civil visibles. Les témoins sont comparés aux époux, enfants et parents des époux ; aucun nom de personne n’est affiché.'); ?>
+    </div>
+    <?php $ppdsMetricList($statistics['technical_records']); ?>
+  </section>
+<?php endif; ?>
