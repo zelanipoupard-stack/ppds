@@ -1228,6 +1228,7 @@ FWSEPIA;
         'calendar_records' => 'members',
         'tree_structure' => 'members',
         'acts_sources' => 'members',
+        'professions' => 'members',
     ];
 
 
