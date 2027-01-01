@@ -5,6 +5,7 @@ declare(strict_types=1);
 $member_view = $member_view ?? false;
 $active_theme = $active_theme ?? 'overview';
 $statistics_url = $statistics_url ?? '';
+$private_url = $private_url ?? '';
 $ppdsNote = static function (string $id, string $text): void {
     ?>
     <details class="ppds-stat-note">
@@ -48,7 +49,6 @@ foreach ($themes as $key => &$theme) {
 }
 unset($theme);
 $visible_themes = array_filter($themes, static fn (array $theme): bool => trim($theme['content']) !== '');
-$has_hero = ($statistics['hero'] ?? []) !== [];
 ?>
 <style>
   .ppds-stat-title { display: flex; align-items: center; gap: .4rem; }
@@ -75,32 +75,18 @@ $has_hero = ($statistics['hero'] ?? []) !== [];
   <p><a href="<?= e($settings_url) ?>">Régler les statistiques PPDS</a></p>
 <?php endif; ?>
 
-<?php if ($has_hero) : ?>
-  <section class="mt-3 ppds-stat-hero">
-    <div class="ppds-stat-title">
-      <h3 class="h5 mb-0">Synthèse de l’arbre</h3>
-      <?php $ppdsNote('hero', 'Les compteurs suivent les droits de visibilité. Une personne est vivante sans date de décès, d’inhumation ou de crémation enregistrée et sans naissance de plus de 110 ans.'); ?>
-    </div>
-    <div class="row">
-      <?php foreach ($statistics['hero'] as $metric) : ?>
-        <div class="col-sm-6 col-xl-3 mb-3">
-          <div class="card h-100 shadow-sm">
-            <div class="card-body">
-              <h4 class="h6 text-muted"><?= e($metric['label']) ?></h4>
-              <p class="display-6 mb-1"><?= e($metric['value']) ?></p>
-              <p class="small text-muted mb-0"><?= e($metric['detail']) ?></p>
-            </div>
-          </div>
-        </div>
-      <?php endforeach ?>
-    </div>
-  </section>
+<?php if ($private_url !== '') : ?>
+  <p>
+    <?php if ($member_view) : ?>
+      <a href="<?= e($statistics_url) ?>">Vue publique avec onglets</a>
+    <?php else : ?>
+      <a href="<?= e($private_url) ?>">Vue membre en deux colonnes</a>
+    <?php endif; ?>
+  </p>
 <?php endif; ?>
 
 <?php if ($visible_themes === []) : ?>
-  <?php if (!$has_hero) : ?>
-    <div class="alert alert-info">Aucune statistique n’est visible avec vos droits. Un administrateur peut modifier les réglages PPDS.</div>
-  <?php endif; ?>
+  <div class="alert alert-info">Aucune statistique n’est visible avec vos droits. Un administrateur peut modifier les réglages PPDS.</div>
 <?php elseif ($member_view) : ?>
   <div class="row ppds-statistics-members">
     <div class="col-lg-6">

@@ -92,6 +92,8 @@ trait PpdsStatisticsTrait
         $this->layout = 'layouts/default';
         $query_params = $request->getQueryParams();
         $active_theme = $query_params['theme'] ?? 'overview';
+        $is_member = Auth::check();
+        $private_view = $is_member && (($query_params['vue'] ?? '') === 'privee');
 
         return $this->viewResponse($this->name() . '::statistics', [
             'title' => I18N::translate('Statistiques de l’arbre'),
@@ -99,7 +101,10 @@ trait PpdsStatisticsTrait
             'statistics' => $this->ppdsStatisticsData($tree),
             'statistics_url' => $this->ppdsUrl(self::ROUTE_STATISTICS_URL, ['tree' => $tree->name()]),
             'active_theme' => is_string($active_theme) ? $active_theme : 'overview',
-            'member_view' => Auth::check(),
+            'member_view' => $private_view,
+            'private_url' => $is_member
+                ? $this->ppdsUrl(self::ROUTE_STATISTICS_URL, ['tree' => $tree->name(), 'vue' => 'privee'])
+                : '',
             'settings_url' => Auth::isAdmin()
                 ? $this->ppdsUrl(self::PPDS_ROUTE_SETTINGS_URL, ['tree' => $tree->name()])
                 : '',

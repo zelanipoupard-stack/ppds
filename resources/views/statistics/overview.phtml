@@ -1,3 +1,25 @@
+<?php if (!empty($statistics['hero'])) : ?>
+  <section class="mt-3 ppds-stat-hero">
+    <div class="ppds-stat-title">
+      <h3 class="h5 mb-0">Synthèse de l’arbre</h3>
+      <?php $ppdsNote('hero', 'Les compteurs suivent les droits de visibilité. Une personne est vivante sans date de décès, d’inhumation ou de crémation enregistrée et sans naissance de plus de 110 ans.'); ?>
+    </div>
+    <div class="row">
+      <?php foreach ($statistics['hero'] as $metric) : ?>
+        <div class="col-sm-6 col-xl-3 mb-3">
+          <div class="card h-100 shadow-sm">
+            <div class="card-body p-3">
+              <h4 class="h6 text-muted"><?= e($metric['label']) ?></h4>
+              <p class="h4 mb-1"><?= e($metric['value']) ?></p>
+              <p class="small text-muted mb-0"><?= e($metric['detail']) ?></p>
+            </div>
+          </div>
+        </div>
+      <?php endforeach ?>
+    </div>
+  </section>
+<?php endif; ?>
+
 <?php if (($statistics['cards'] ?? []) !== []) : ?>
   <section class="mt-3">
     <div class="ppds-stat-title">
