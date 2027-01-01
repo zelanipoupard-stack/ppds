@@ -13,10 +13,30 @@ $ppdsNote = static function (string $id, string $text): void {
     </details>
     <?php
 };
+$ppdsBarList = static function (array $items): void {
+    $maximum = 1;
+
+    foreach ($items as $item) {
+        $maximum = max($maximum, (int) $item['value']);
+    }
+
+    foreach ($items as $item) {
+        $value = (int) $item['value'];
+        $width = round(100 * $value / $maximum, 1);
+        ?>
+        <div class="ppds-bar-row">
+          <span class="ppds-bar-label"><?= e($item['label']) ?></span>
+          <span class="ppds-bar-track" aria-hidden="true"><span class="ppds-bar-fill" style="width: <?= e($width) ?>%"></span></span>
+          <span class="ppds-bar-value"><?= e($value) ?></span>
+        </div>
+        <?php
+    }
+};
 $themes = [
     'overview' => ['label' => 'Vue d’ensemble'],
-    'families' => ['label' => 'Familles et mariages'],
     'names' => ['label' => 'Noms et prénoms'],
+    'life_span' => ['label' => 'Durée de vie'],
+    'families' => ['label' => 'Familles et mariages'],
     'places' => ['label' => 'Lieux'],
     'quality' => ['label' => 'Qualité et sources'],
 ];
@@ -28,6 +48,7 @@ foreach ($themes as $key => &$theme) {
 }
 unset($theme);
 $visible_themes = array_filter($themes, static fn (array $theme): bool => trim($theme['content']) !== '');
+$has_hero = ($statistics['hero'] ?? []) !== [];
 ?>
 <style>
   .ppds-stat-title { display: flex; align-items: center; gap: .4rem; }
@@ -42,6 +63,10 @@ $visible_themes = array_filter($themes, static fn (array $theme): bool => trim($
   .ppds-heat-2 { background: #93c5fd; }
   .ppds-heat-3 { background: #3b82f6; color: #fff; }
   .ppds-heat-4 { background: #1d4ed8; color: #fff; }
+  .ppds-bar-row { display: grid; grid-template-columns: minmax(7rem, 1fr) 2fr auto; gap: .5rem; align-items: center; margin-bottom: .45rem; }
+  .ppds-bar-track { display: block; height: .75rem; overflow: hidden; background: #e9ecef; border-radius: 1rem; }
+  .ppds-bar-fill { display: block; height: 100%; background: #0d6efd; }
+  .ppds-bar-value { min-width: 2rem; text-align: right; }
 </style>
 <h2 class="wt-page-title"><?= e($title) ?></h2>
 <p class="text-muted">Les indicateurs affichés dépendent des droits de connexion et des réglages PPDS.</p>
@@ -50,8 +75,32 @@ $visible_themes = array_filter($themes, static fn (array $theme): bool => trim($
   <p><a href="<?= e($settings_url) ?>">Régler les statistiques PPDS</a></p>
 <?php endif; ?>
 
+<?php if ($has_hero) : ?>
+  <section class="mt-3 ppds-stat-hero">
+    <div class="ppds-stat-title">
+      <h3 class="h5 mb-0">Synthèse de l’arbre</h3>
+      <?php $ppdsNote('hero', 'Les compteurs suivent les droits de visibilité. Une personne est vivante sans date de décès, d’inhumation ou de crémation enregistrée et sans naissance de plus de 110 ans.'); ?>
+    </div>
+    <div class="row">
+      <?php foreach ($statistics['hero'] as $metric) : ?>
+        <div class="col-sm-6 col-xl-3 mb-3">
+          <div class="card h-100 shadow-sm">
+            <div class="card-body">
+              <h4 class="h6 text-muted"><?= e($metric['label']) ?></h4>
+              <p class="display-6 mb-1"><?= e($metric['value']) ?></p>
+              <p class="small text-muted mb-0"><?= e($metric['detail']) ?></p>
+            </div>
+          </div>
+        </div>
+      <?php endforeach ?>
+    </div>
+  </section>
+<?php endif; ?>
+
 <?php if ($visible_themes === []) : ?>
-  <div class="alert alert-info">Aucune statistique n’est visible avec vos droits. Un administrateur peut modifier les réglages PPDS.</div>
+  <?php if (!$has_hero) : ?>
+    <div class="alert alert-info">Aucune statistique n’est visible avec vos droits. Un administrateur peut modifier les réglages PPDS.</div>
+  <?php endif; ?>
 <?php elseif ($member_view) : ?>
   <div class="row ppds-statistics-members">
     <div class="col-lg-6">
@@ -60,7 +109,7 @@ $visible_themes = array_filter($themes, static fn (array $theme): bool => trim($
       <?php endforeach ?>
     </div>
     <div class="col-lg-6">
-      <?php foreach (['families', 'names', 'places'] as $key) : ?>
+      <?php foreach (['names', 'life_span', 'families', 'places'] as $key) : ?>
         <?php if (isset($visible_themes[$key])) : ?><?= $visible_themes[$key]['content'] ?><?php endif; ?>
       <?php endforeach ?>
     </div>

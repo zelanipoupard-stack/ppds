@@ -1,0 +1,115 @@
+<?php if (($statistics['calendar'] ?? []) !== []) : ?>
+  <section class="mt-3">
+    <div class="ppds-stat-title">
+      <h3 class="h5 mb-0">Événements par décennie</h3>
+      <?php $ppdsNote('calendar', 'Naissances, mariages et décès sont comptés par année de l’événement, avec les dates visibles.'); ?>
+    </div>
+    <div class="table-responsive">
+      <table class="table table-sm table-striped">
+        <thead><tr><th>Décennie</th><th>Naissances</th><th>Mariages</th><th>Décès</th></tr></thead>
+        <tbody>
+          <?php foreach ($statistics['calendar'] as $row) : ?>
+            <tr><td><?= e($row['label']) ?></td><td><?= e($row['birth']) ?></td><td><?= e($row['marriage']) ?></td><td><?= e($row['death']) ?></td></tr>
+          <?php endforeach ?>
+        </tbody>
+      </table>
+    </div>
+  </section>
+<?php endif; ?>
+
+<?php if (!empty($statistics['birth_calendar']['rows'])) : ?>
+  <?php $birth_calendar = $statistics['birth_calendar']; ?>
+  <section class="mt-4">
+    <div class="ppds-stat-title">
+      <h3 class="h5 mb-0">Naissances par mois et siècle</h3>
+      <?php $ppdsNote('birth-calendar', 'Les naissances avec une année mais sans mois sont placées dans la colonne Inconnu.'); ?>
+    </div>
+    <div class="table-responsive">
+      <table class="table table-sm ppds-statistics-heat">
+        <thead>
+          <tr>
+            <th>Siècle</th>
+            <?php foreach ($birth_calendar['months'] as $month) : ?><th><?= e($month) ?></th><?php endforeach ?>
+            <th>Inconnu</th><th>Total</th>
+          </tr>
+        </thead>
+        <tbody>
+          <?php foreach ($birth_calendar['rows'] as $row) : ?>
+            <tr>
+              <th><?= e($row['label']) ?></th>
+              <?php foreach ($row['cells'] as $cell) : ?>
+                <td class="ppds-heat-<?= e($cell['level']) ?>" title="<?= e($cell['value']) ?> naissance(s)"><?= e($cell['value']) ?></td>
+              <?php endforeach ?>
+              <td><?= e($row['unknown']) ?></td>
+              <td><?= e($row['total']) ?></td>
+            </tr>
+          <?php endforeach ?>
+        </tbody>
+      </table>
+    </div>
+  </section>
+<?php endif; ?>
+
+<?php if (($statistics['lifespan_distribution'] ?? null) !== null) : ?>
+  <?php $lifespan = $statistics['lifespan_distribution']; ?>
+  <section class="mt-4">
+    <div class="ppds-stat-title">
+      <h3 class="h5 mb-0">Âge au décès</h3>
+      <?php $ppdsNote('lifespan-distribution', 'Répartition des âges au décès avec des dates cohérentes. Le graphique est masqué avec moins de cinq âges calculables.'); ?>
+    </div>
+    <?php if (!$lifespan['sufficient']) : ?>
+      <p class="text-muted">Données insuffisantes : au moins cinq âges au décès sont nécessaires pour afficher ce graphique.</p>
+    <?php else : ?>
+      <?php $ppdsBarList($lifespan['rows']); ?>
+      <p class="small text-muted">Total : <?= e($lifespan['total']) ?> personne(s) avec une naissance et un décès cohérents.</p>
+    <?php endif; ?>
+  </section>
+<?php endif; ?>
+
+<?php if (($statistics['parental_ages'] ?? null) !== null) : ?>
+  <section class="mt-4">
+    <div class="ppds-stat-title">
+      <h3 class="h5 mb-0">Âge moyen des parents par génération</h3>
+      <?php $ppdsNote('parental-ages', 'Âge du parent à la naissance de l’enfant, pour les dates exactes et les âges de 15 à 70 ans. Les moyennes nécessitent au moins cinq calculs.'); ?>
+    </div>
+    <?php if ($statistics['parental_ages'] === []) : ?>
+      <p class="text-muted">Des dates exactes de naissance sont nécessaires pour calculer cet indicateur.</p>
+    <?php else : ?>
+      <div class="table-responsive">
+        <table class="table table-sm">
+          <thead><tr><th>Génération des parents</th><th>Calculs</th><th>Âge moyen</th></tr></thead>
+          <tbody>
+            <?php foreach ($statistics['parental_ages'] as $row) : ?>
+              <tr>
+                <th><?= e($row['label']) ?></th>
+                <td><?= e($row['total']) ?></td>
+                <td>
+                  <?php if (!empty($row['sufficient'])) : ?>
+                    <?= e($row['average']) ?> ans
+                  <?php else : ?>
+                    <span class="text-muted">Données insuffisantes (5 minimum)</span>
+                  <?php endif; ?>
+                </td>
+              </tr>
+            <?php endforeach ?>
+          </tbody>
+        </table>
+      </div>
+    <?php endif; ?>
+  </section>
+<?php endif; ?>
+
+<?php if (($statistics['grandparent_ages'] ?? null) !== null) : ?>
+  <?php $grandparents = $statistics['grandparent_ages']; ?>
+  <section class="mt-4">
+    <div class="ppds-stat-title">
+      <h3 class="h5 mb-0">Âge des grands-parents à la naissance des petits-enfants</h3>
+      <?php $ppdsNote('grandparent-ages', 'Moyenne calculée avec des dates exactes et des âges plausibles de 30 à 110 ans.'); ?>
+    </div>
+    <?php if ($grandparents['total'] === 0) : ?>
+      <p class="text-muted">Des dates exactes de naissance sont nécessaires pour calculer cet âge moyen.</p>
+    <?php else : ?>
+      <p>Âge moyen : <strong><?= e($grandparents['average']) ?> ans</strong> sur <?= e($grandparents['total']) ?> calcul(s), avec des âges de <?= e($grandparents['minimum']) ?> à <?= e($grandparents['maximum']) ?> ans.</p>
+    <?php endif; ?>
+  </section>
+<?php endif; ?>
