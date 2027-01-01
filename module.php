@@ -1213,6 +1213,15 @@ FWSEPIA;
         'places' => 'members',
         'marriages' => 'members',
         'health' => 'members',
+        'quality' => 'members',
+        'sources' => 'members',
+        'branches' => 'members',
+        'same_name' => 'members',
+        'names_sex' => 'members',
+        'local' => 'members',
+        'spouses' => 'members',
+        'grand_age' => 'members',
+        'childless' => 'members',
     ];
 
 
