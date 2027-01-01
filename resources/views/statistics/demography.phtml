@@ -1,0 +1,134 @@
+<?php if (!empty($statistics['hero'])) : ?>
+  <section class="mt-3 ppds-stat-hero">
+    <div class="ppds-stat-title">
+      <h3 class="h5 mb-0">Synthèse de l’arbre</h3>
+      <?php $ppdsNote('hero', 'Les compteurs suivent les droits de visibilité. Une personne est vivante sans date de décès, d’inhumation ou de crémation enregistrée et sans naissance de plus de 110 ans.'); ?>
+    </div>
+    <div class="row">
+      <?php foreach ($statistics['hero'] as $metric) : ?>
+        <div class="col-sm-6 col-xl-3 mb-3">
+          <div class="card h-100 shadow-sm">
+            <div class="card-body p-3">
+              <h4 class="h6 text-muted"><?= e($metric['label']) ?></h4>
+              <p class="h4 mb-1"><?= e($metric['value']) ?></p>
+              <p class="small text-muted mb-0"><?= e($metric['detail']) ?></p>
+            </div>
+          </div>
+        </div>
+      <?php endforeach ?>
+    </div>
+  </section>
+<?php endif; ?>
+
+<?php if (($statistics['cards'] ?? []) !== []) : ?>
+  <section class="mt-3">
+    <div class="ppds-stat-title">
+      <h3 class="h5 mb-0">Vue d’ensemble</h3>
+      <?php $ppdsNote('overview', 'Compteurs calculés à partir des personnes et familles visibles avec vos droits.'); ?>
+    </div>
+    <div class="row">
+      <?php foreach ($statistics['cards'] as $card) : ?>
+        <div class="col-sm-6 col-xl-4 mb-3">
+          <div class="card h-100 shadow-sm">
+            <div class="card-body">
+              <h4 class="h6 text-muted"><?= e($card['label']) ?></h4>
+              <p class="display-6 mb-1"><?= e($card['value']) ?></p>
+              <p class="small text-muted mb-0"><?= e($card['detail']) ?></p>
+            </div>
+          </div>
+        </div>
+      <?php endforeach ?>
+    </div>
+  </section>
+<?php endif; ?>
+<?php if (($statistics['lifespan_distribution'] ?? null) !== null) : ?>
+  <?php $lifespan = $statistics['lifespan_distribution']; ?>
+  <section class="mt-4">
+    <div class="ppds-stat-title">
+      <h3 class="h5 mb-0">Âge au décès</h3>
+      <?php $ppdsNote('lifespan-distribution', 'Répartition des âges au décès avec des dates cohérentes. Le graphique est masqué avec moins de cinq âges calculables.'); ?>
+    </div>
+    <?php if (!$lifespan['sufficient']) : ?>
+      <p class="text-muted">Données insuffisantes : au moins cinq âges au décès sont nécessaires pour afficher ce graphique.</p>
+    <?php else : ?>
+      <?php $ppdsBarList($lifespan['rows']); ?>
+      <p class="small text-muted">Total : <?= e($lifespan['total']) ?> personne(s) avec une naissance et un décès cohérents.</p>
+    <?php endif; ?>
+  </section>
+<?php endif; ?>
+
+<?php if (($statistics['parental_ages'] ?? null) !== null) : ?>
+  <section class="mt-4">
+    <div class="ppds-stat-title">
+      <h3 class="h5 mb-0">Âge moyen des parents par génération</h3>
+      <?php $ppdsNote('parental-ages', 'Âge du parent à la naissance de l’enfant, pour les dates exactes et les âges de 15 à 70 ans. Les moyennes nécessitent au moins cinq calculs.'); ?>
+    </div>
+    <?php if ($statistics['parental_ages'] === []) : ?>
+      <p class="text-muted">Des dates exactes de naissance sont nécessaires pour calculer cet indicateur.</p>
+    <?php else : ?>
+      <div class="table-responsive">
+        <table class="table table-sm">
+          <thead><tr><th>Génération des parents</th><th>Calculs</th><th>Âge moyen</th></tr></thead>
+          <tbody>
+            <?php foreach ($statistics['parental_ages'] as $row) : ?>
+              <tr>
+                <th><?= e($row['label']) ?></th>
+                <td><?= e($row['total']) ?></td>
+                <td>
+                  <?php if (!empty($row['sufficient'])) : ?>
+                    <?= e($row['average']) ?> ans
+                  <?php else : ?>
+                    <span class="text-muted">Données insuffisantes (5 minimum)</span>
+                  <?php endif; ?>
+                </td>
+              </tr>
+            <?php endforeach ?>
+          </tbody>
+        </table>
+      </div>
+    <?php endif; ?>
+  </section>
+<?php endif; ?>
+
+<?php if (($statistics['grandparent_ages'] ?? null) !== null) : ?>
+  <?php $grandparents = $statistics['grandparent_ages']; ?>
+  <section class="mt-4">
+    <div class="ppds-stat-title">
+      <h3 class="h5 mb-0">Âge des grands-parents à la naissance des petits-enfants</h3>
+      <?php $ppdsNote('grandparent-ages', 'Moyenne calculée avec des dates exactes et des âges plausibles de 30 à 110 ans. Si aucun résultat s’affiche, les dates sont insuffisantes ou les âges sont hors de cette plage.'); ?>
+    </div>
+    <?php if ($grandparents['total'] === 0) : ?>
+      <p class="text-muted">Aucun calcul possible : il manque des dates exactes de naissance ou les âges sont hors de la plage de 30 à 110 ans.</p>
+    <?php else : ?>
+      <div class="table-responsive">
+        <table class="table table-sm">
+          <tbody>
+            <tr><th>Calculs</th><td><?= e($grandparents['total']) ?></td></tr>
+            <tr><th>Âge moyen</th><td><?= e($grandparents['average']) ?> ans</td></tr>
+            <tr><th>Âge minimal</th><td><?= e($grandparents['minimum']) ?> ans</td></tr>
+            <tr><th>Âge maximal</th><td><?= e($grandparents['maximum']) ?> ans</td></tr>
+          </tbody>
+        </table>
+      </div>
+    <?php endif; ?>
+  </section>
+<?php endif; ?>
+
+<?php if (($statistics['family_records'] ?? null) !== null) : ?>
+  <section class="mt-4">
+    <div class="ppds-stat-title">
+      <h3 class="h5 mb-0">Records familiaux</h3>
+      <?php $ppdsNote('family-records', 'Les âges sont calculés avec des dates exactes ; les âges parentaux sont retenus entre 15 et 80 ans. Les naissances multiples sont une détection par écart de 7 jours maximum, à vérifier manuellement. Les fratries en miroir regroupent les initiales identiques ou l’alternance des sexes ; les âges ronds sont des multiples de 10 avec dates exactes. Aucune identité n’est affichée.'); ?>
+    </div>
+    <?php $ppdsMetricList($statistics['family_records']); ?>
+  </section>
+<?php endif; ?>
+<?php if (($statistics['generation_records'] ?? null) !== null) : ?>
+  <section class="mt-4">
+    <div class="ppds-stat-title">
+      <h3 class="h5 mb-0">Records générationnels</h3>
+      <?php $ppdsNote('generation-records', 'Les générations sont déduites des liens parent-enfant visibles. Le fossé compare les dates de naissance exactes dans une même génération ; les intervalles concernent les naissances parent-enfant plausibles. Le record de simultanéité utilise les années de naissance et de fin de vie connues.'); ?>
+    </div>
+    <?php $ppdsMetricList($statistics['generation_records']); ?>
+  </section>
+<?php endif; ?>

@@ -108,14 +108,14 @@ trait PpdsStatisticsTrait
 
         $this->layout = 'layouts/default';
         $query_params = $request->getQueryParams();
-        $active_theme = $query_params['theme'] ?? 'overview';
+        $active_theme = $query_params['theme'] ?? 'demography';
 
         return $this->viewResponse($this->name() . '::statistics', [
             'title' => I18N::translate('Statistiques de l’arbre'),
             'tree' => $tree,
             'statistics' => $this->ppdsStatisticsData($tree),
             'statistics_url' => $this->ppdsUrl(self::ROUTE_STATISTICS_URL, ['tree' => $tree->name()]),
-            'active_theme' => is_string($active_theme) ? $active_theme : 'overview',
+            'active_theme' => is_string($active_theme) ? $active_theme : 'demography',
             'settings_url' => Auth::isAdmin()
                 ? $this->ppdsUrl(self::PPDS_ROUTE_SETTINGS_URL, ['tree' => $tree->name()])
                 : '',

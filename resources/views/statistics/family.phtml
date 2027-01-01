@@ -1,0 +1,189 @@
+<?php
+use Fisharebest\Webtrees\I18N;
+?>
+<?php if (($statistics['generation_table'] ?? null) !== null) : ?>
+  <?php $generation_table = $statistics['generation_table']; ?>
+  <section class="mt-3">
+    <div class="ppds-stat-title">
+      <h3 class="h5 mb-0">Ascendance par génération</h3>
+      <?php $ppdsNote('generations', 'Table Sosa calculée depuis l’individu par défaut de l’arbre. Le premier nombre est le nombre de fiches visibles ; le second est le nombre théorique de positions. Les personnes déjà rencontrées ne sont comptées qu’une fois. L’époque de vie est la moyenne des années de naissance connues ; un tiret signifie qu’aucune année n’est visible.'); ?>
+    </div>
+
+    <?php if ($generation_table['error'] !== null) : ?>
+      <div class="alert alert-info">
+        <?= e($generation_table['error'] === 'missing_root'
+            ? 'Aucun individu par défaut n’est défini. Choisissez-le dans les préférences de l’arbre pour afficher cette table.'
+            : 'La racine de l’arbre est introuvable ou non visible avec vos droits.') ?>
+      </div>
+    <?php else : ?>
+      <div class="table-responsive">
+        <table class="table table-sm">
+          <thead>
+            <tr>
+              <th>Générations</th>
+              <th>Nombre d’individus</th>
+              <th>Nombre total d’individus (cumul)</th>
+              <th>Époque de vie</th>
+              <th>Ancêtres</th>
+            </tr>
+          </thead>
+          <tbody>
+            <?php foreach ($generation_table['rows'] as $row) : ?>
+              <?php $percentage = $row['theoretical'] > 0 ? min(100, round(100 * $row['actual'] / $row['theoretical'], 1)) : 0; ?>
+              <tr>
+                <th><?= e($row['generation']) ?></th>
+                <td>
+                  <div class="ppds-generation-count">
+                    <span class="ppds-bar-track" aria-hidden="true"><span class="ppds-bar-fill" style="width: <?= e($percentage) ?>%"></span></span>
+                    <span><?= e(I18N::number($row['actual'])) ?> / <?= e(I18N::number($row['theoretical'])) ?></span>
+                  </div>
+                </td>
+                <td><?= e(I18N::number($row['cumulative_actual'])) ?> / <?= e(I18N::number($row['cumulative_theoretical'])) ?></td>
+                <td><?= $row['year'] === null ? '—' : e($row['year']) ?></td>
+                <td><?= e($row['label']) ?></td>
+              </tr>
+            <?php endforeach ?>
+          </tbody>
+        </table>
+      </div>
+      <?php if ($generation_table['limited']) : ?>
+        <p class="small text-muted">La limite de sécurité a été atteinte ; les générations suivantes peuvent être incomplètes.</p>
+      <?php endif; ?>
+    <?php endif; ?>
+  </section>
+<?php endif; ?>
+
+<?php if (($statistics['tree_structure'] ?? null) !== null) : ?>
+  <section class="mt-4">
+    <div class="ppds-stat-title">
+      <h3 class="h5 mb-0">Structure et implexe</h3>
+      <?php $ppdsNote('tree-structure', 'L’implexe mesure les ancêtres atteints par plusieurs chemins depuis la racine. La complétude compare les fiches visibles aux positions théoriques Sosa. Les branches sont comptées séparément avec leur répartition filles/garçons ; le calcul est limité à 10 000 passages et 20 générations.'); ?>
+    </div>
+    <?php $ppdsMetricList($statistics['tree_structure']); ?>
+  </section>
+<?php endif; ?>
+
+<?php if (($statistics['durable_marriages'] ?? null) !== null) : ?>
+  <?php $marriages = $statistics['durable_marriages']; ?>
+  <section class="mt-3">
+    <div class="ppds-stat-title">
+      <h3 class="h5 mb-0">Mariages durables</h3>
+      <?php $ppdsNote('durable-marriages', 'Seuls les mariages terminés avec au moins un décès connu sont inclus. La fin est le premier décès des époux. Calculé sur ' . $marriages['total'] . ' marriage(s) terminé(s) avec une date de décès connue.'); ?>
+    </div>
+    <?php if ($marriages['total'] === 0) : ?>
+      <p class="text-muted">Les dates disponibles ne permettent pas de calculer la durée des mariages.</p>
+    <?php else : ?>
+      <div class="table-responsive">
+        <table class="table table-sm">
+          <tbody>
+            <tr><th>40 ans ou plus</th><td><?= e($marriages['forty']) ?> (<?= e($marriages['forty_rate']) ?> %)</td></tr>
+            <tr><th>50 ans ou plus</th><td><?= e($marriages['fifty']) ?> (<?= e($marriages['fifty_rate']) ?> %)</td></tr>
+            <tr><th>60 ans ou plus</th><td><?= e($marriages['sixty']) ?> (<?= e($marriages['sixty_rate']) ?> %)</td></tr>
+          </tbody>
+        </table>
+      </div>
+    <?php endif; ?>
+  </section>
+<?php endif; ?>
+
+<?php if (($statistics['same_name_marriages'] ?? null) !== null) : ?>
+  <?php $same_name = $statistics['same_name_marriages']; ?>
+  <section class="mt-4">
+    <div class="ppds-stat-title">
+      <h3 class="h5 mb-0">Mariages entre personnes de même nom</h3>
+      <?php $ppdsNote('same-name', 'Comparaison des noms de famille des deux époux, sans afficher leur identité.'); ?>
+    </div>
+    <?php if ($same_name['total'] === 0) : ?>
+      <p class="text-muted">Aucun couple avec les deux noms de famille connus ne permet ce calcul.</p>
+    <?php else : ?>
+      <div class="table-responsive">
+        <table class="table table-sm">
+          <tbody>
+            <tr><th>Couples avec les deux noms connus</th><td><?= e($same_name['total']) ?></td></tr>
+            <tr><th>Mariages de même nom</th><td><?= e($same_name['same']) ?></td></tr>
+            <tr><th>Taux</th><td><?= e($same_name['rate']) ?> %</td></tr>
+          </tbody>
+        </table>
+      </div>
+    <?php endif; ?>
+  </section>
+<?php endif; ?>
+
+<?php if (($statistics['spouse_counts'] ?? null) !== null) : ?>
+  <?php $spouses = $statistics['spouse_counts']; ?>
+  <section class="mt-4">
+    <div class="ppds-stat-title">
+      <h3 class="h5 mb-0">Nombre de conjoints</h3>
+      <?php $ppdsNote('spouse-counts', 'Nombre de familles dans lesquelles la personne apparaît comme époux, dans les familles visibles. Moyenne de ' . $spouses['average'] . ' conjoint(s) parmi les personnes avec au moins un conjoint rattaché.'); ?>
+    </div>
+    <div class="table-responsive">
+      <table class="table table-sm">
+        <tbody>
+          <tr><th>Sans conjoint rattaché</th><td><?= e($spouses['without']) ?></td></tr>
+          <tr><th>1 conjoint</th><td><?= e($spouses['one']) ?></td></tr>
+          <tr><th>2 conjoints</th><td><?= e($spouses['two']) ?></td></tr>
+          <tr><th>3 conjoints ou plus</th><td><?= e($spouses['three_plus']) ?></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+<?php endif; ?>
+
+<?php if (($statistics['childless'] ?? null) !== null) : ?>
+  <?php $childless = $statistics['childless']; ?>
+  <section class="mt-4">
+    <div class="ppds-stat-title">
+      <h3 class="h5 mb-0">Personnes sans enfant connu</h3>
+      <?php $ppdsNote('childless', 'Personnes sans enfant rattaché dans les familles visibles ; cela ne signifie pas qu’elles n’ont pas eu d’enfant.'); ?>
+    </div>
+    <?php if ($childless['total'] === 0) : ?>
+      <p class="text-muted">Aucune fiche visible ne permet de calculer cet indicateur.</p>
+    <?php else : ?>
+      <div class="table-responsive">
+        <table class="table table-sm">
+          <tbody>
+            <tr><th>Fiches sans enfant rattaché</th><td><?= e($childless['without']) ?></td></tr>
+            <tr><th>Total des fiches</th><td><?= e($childless['total']) ?></td></tr>
+            <tr><th>Taux</th><td><?= e($childless['rate']) ?> %</td></tr>
+          </tbody>
+        </table>
+      </div>
+    <?php endif; ?>
+  </section>
+<?php endif; ?>
+
+<?php if (($statistics['branches_detail'] ?? null) !== null) : ?>
+  <?php $branches = $statistics['branches_detail']; ?>
+  <section class="mt-4">
+    <div class="ppds-stat-title">
+      <h3 class="h5 mb-0">Documentation des branches</h3>
+      <?php $ppdsNote('branches', 'Lignées détectées à partir des familles visibles. Une personne peut appartenir à plusieurs branches ; les très vastes sont limitées.'); ?>
+    </div>
+    <?php if ($branches['rows'] === []) : ?>
+      <p class="text-muted">Les liens familiaux visibles ne permettent pas de distinguer de branches.</p>
+    <?php else : ?>
+      <div class="table-responsive">
+        <table class="table table-sm">
+          <thead><tr><th>Branche</th><th>Personnes</th><th>Sourcées</th><th>Taux de sources</th></tr></thead>
+          <tbody>
+            <?php foreach ($branches['rows'] as $row) : ?>
+              <tr><th><?= e($row['label']) ?></th><td><?= e($row['total']) ?></td><td><?= e($row['sourced']) ?></td><td><?= e($row['source_rate']) ?> %</td></tr>
+            <?php endforeach ?>
+          </tbody>
+        </table>
+      </div>
+    <?php endif; ?>
+    <p class="small text-muted">Lignées détectées à partir des familles visibles ; une personne peut appartenir à plusieurs branches.</p>
+    <?php if ($branches['limited']) : ?><p class="small text-muted">Certaines lignées très vastes ont été limitées pour conserver des temps de calcul raisonnables.</p><?php endif; ?>
+  </section>
+<?php endif; ?>
+
+<?php if (($statistics['acts_sources'] ?? null) !== null) : ?>
+  <section class="mt-4">
+    <div class="ppds-stat-title">
+      <h3 class="h5 mb-0">Actes, dates et témoins</h3>
+      <?php $ppdsNote('acts-sources', 'Le trio recherche des sources contenant les mots acte, état civil, registre ou paroiss. Une date exacte contient jour, mois et année. Les témoins et parrains sont comptés par nom ; leurs identités ne sont affichées que lorsqu’un membre consulte un lot réservé aux membres.'); ?>
+    </div>
+    <?php $ppdsMetricList($statistics['acts_sources']); ?>
+  </section>
+<?php endif; ?>
