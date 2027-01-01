@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Fisharebest\Webtrees\Auth;
+use Fisharebest\Webtrees\DB;
 use Fisharebest\Webtrees\Date;
 use Fisharebest\Webtrees\I18N;
 use Fisharebest\Webtrees\Http\Exceptions\HttpNotFoundException;
@@ -92,8 +93,6 @@ trait PpdsStatisticsTrait
         $this->layout = 'layouts/default';
         $query_params = $request->getQueryParams();
         $active_theme = $query_params['theme'] ?? 'overview';
-        $is_member = Auth::check();
-        $private_view = $is_member && (($query_params['vue'] ?? '') === 'privee');
 
         return $this->viewResponse($this->name() . '::statistics', [
             'title' => I18N::translate('Statistiques de l’arbre'),
@@ -101,10 +100,6 @@ trait PpdsStatisticsTrait
             'statistics' => $this->ppdsStatisticsData($tree),
             'statistics_url' => $this->ppdsUrl(self::ROUTE_STATISTICS_URL, ['tree' => $tree->name()]),
             'active_theme' => is_string($active_theme) ? $active_theme : 'overview',
-            'member_view' => $private_view,
-            'private_url' => $is_member
-                ? $this->ppdsUrl(self::ROUTE_STATISTICS_URL, ['tree' => $tree->name(), 'vue' => 'privee'])
-                : '',
             'settings_url' => Auth::isAdmin()
                 ? $this->ppdsUrl(self::PPDS_ROUTE_SETTINGS_URL, ['tree' => $tree->name()])
                 : '',
@@ -112,6 +107,37 @@ trait PpdsStatisticsTrait
     }
 
     private function ppdsStatisticsData(Tree $tree): array
+    {
+        if (!is_callable([Registry::class, 'cache']) || !class_exists(DB::class)) {
+            return $this->ppdsStatisticsDataUncached($tree);
+        }
+
+        return Registry::cache()->file()->remember(
+            $this->ppdsStatisticsCacheKey($tree),
+            fn (): array => $this->ppdsStatisticsDataUncached($tree),
+            300
+        );
+    }
+
+    private function ppdsStatisticsCacheKey(Tree $tree): string
+    {
+        $settings = $this->ppdsStatisticsSettings();
+        $version = $this->ppdsStatisticsChangeVersion($tree);
+
+        return 'ppds-statistics|' . $tree->id() . '|' . Auth::accessLevel($tree) . '|' . (Auth::check() ? 'member' : 'visitor') . '|' . I18N::languageTag() . '|' . md5(serialize($settings)) . '|' . $version . '|' . date('Y') . '|' . (int) filemtime(__FILE__);
+    }
+
+    private function ppdsStatisticsChangeVersion(Tree $tree): string
+    {
+        $row = DB::table('change')
+            ->where('gedcom_id', $tree->id())
+            ->selectRaw('MAX(change_id) AS max_id, COUNT(*) AS total, COALESCE(SUM(CASE WHEN status = ? THEN 1 ELSE 0 END), 0) AS pending', ['pending'])
+            ->first();
+
+        return ($row->max_id ?? 0) . '-' . ($row->total ?? 0) . '-' . ($row->pending ?? 0);
+    }
+
+    private function ppdsStatisticsDataUncached(Tree $tree): array
     {
         $data = [
             'hero' => [],

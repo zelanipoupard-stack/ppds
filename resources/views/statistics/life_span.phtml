@@ -104,12 +104,21 @@
   <section class="mt-4">
     <div class="ppds-stat-title">
       <h3 class="h5 mb-0">Âge des grands-parents à la naissance des petits-enfants</h3>
-      <?php $ppdsNote('grandparent-ages', 'Moyenne calculée avec des dates exactes et des âges plausibles de 30 à 110 ans.'); ?>
+      <?php $ppdsNote('grandparent-ages', 'Moyenne calculée avec des dates exactes et des âges plausibles de 30 à 110 ans. Si aucun résultat s’affiche, les dates sont insuffisantes ou les âges sont hors de cette plage.'); ?>
     </div>
     <?php if ($grandparents['total'] === 0) : ?>
-      <p class="text-muted">Des dates exactes de naissance sont nécessaires pour calculer cet âge moyen.</p>
+      <p class="text-muted">Aucun calcul possible : il manque des dates exactes de naissance ou les âges sont hors de la plage de 30 à 110 ans.</p>
     <?php else : ?>
-      <p>Âge moyen : <strong><?= e($grandparents['average']) ?> ans</strong> sur <?= e($grandparents['total']) ?> calcul(s), avec des âges de <?= e($grandparents['minimum']) ?> à <?= e($grandparents['maximum']) ?> ans.</p>
+      <div class="table-responsive">
+        <table class="table table-sm">
+          <tbody>
+            <tr><th>Calculs</th><td><?= e($grandparents['total']) ?></td></tr>
+            <tr><th>Âge moyen</th><td><?= e($grandparents['average']) ?> ans</td></tr>
+            <tr><th>Âge minimal</th><td><?= e($grandparents['minimum']) ?> ans</td></tr>
+            <tr><th>Âge maximal</th><td><?= e($grandparents['maximum']) ?> ans</td></tr>
+          </tbody>
+        </table>
+      </div>
     <?php endif; ?>
   </section>
 <?php endif; ?>
