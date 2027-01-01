@@ -1,0 +1,162 @@
+<?php if (($statistics['calendar'] ?? []) !== []) : ?>
+  <section class="mt-3">
+    <div class="ppds-stat-title">
+      <h3 class="h5 mb-0">Événements par décennie</h3>
+      <?php $ppdsNote('calendar', 'Naissances, mariages et décès sont comptés par année de l’événement, avec les dates visibles.'); ?>
+    </div>
+    <div class="table-responsive">
+      <table class="table table-sm table-striped">
+        <thead>
+          <tr><th>Décennie</th><th>Naissances</th><th>Mariages</th><th>Décès</th></tr>
+        </thead>
+        <tbody>
+          <?php foreach ($statistics['calendar'] as $row) : ?>
+            <tr><td><?= e($row['label']) ?></td><td><?= e($row['birth']) ?></td><td><?= e($row['marriage']) ?></td><td><?= e($row['death']) ?></td></tr>
+          <?php endforeach ?>
+        </tbody>
+      </table>
+    </div>
+  </section>
+<?php endif; ?>
+
+<?php if (!empty($statistics['birth_calendar']['rows'])) : ?>
+  <?php $birth_calendar = $statistics['birth_calendar']; ?>
+  <section class="mt-4">
+    <div class="ppds-stat-title">
+      <h3 class="h5 mb-0">Naissances par mois et siècle</h3>
+      <?php $ppdsNote('birth-calendar', 'Les naissances avec une année mais sans mois sont placées dans la colonne Inconnu.'); ?>
+    </div>
+    <div class="table-responsive">
+      <table class="table table-sm ppds-statistics-heat">
+        <thead>
+          <tr>
+            <th>Siècle</th>
+            <?php foreach ($birth_calendar['months'] as $month) : ?><th><?= e($month) ?></th><?php endforeach ?>
+            <th>Inconnu</th><th>Total</th>
+          </tr>
+        </thead>
+        <tbody>
+          <?php foreach ($birth_calendar['rows'] as $row) : ?>
+            <tr>
+              <th><?= e($row['label']) ?></th>
+              <?php foreach ($row['cells'] as $cell) : ?>
+                <td class="ppds-heat-<?= e($cell['level']) ?>" title="<?= e($cell['value']) ?> naissance(s)"><?= e($cell['value']) ?></td>
+              <?php endforeach ?>
+              <td><?= e($row['unknown']) ?></td>
+              <td><?= e($row['total']) ?></td>
+            </tr>
+          <?php endforeach ?>
+        </tbody>
+      </table>
+    </div>
+  </section>
+<?php endif; ?>
+
+<?php if (($statistics['durable_marriages'] ?? null) !== null) : ?>
+  <?php $marriages = $statistics['durable_marriages']; ?>
+  <section class="mt-4">
+    <div class="ppds-stat-title">
+      <h3 class="h5 mb-0">Mariages durables</h3>
+      <?php $ppdsNote('durable-marriages', 'Seuls les mariages terminés avec au moins un décès connu sont inclus. La fin est le premier décès des époux.'); ?>
+    </div>
+    <?php if ($marriages['total'] === 0) : ?>
+      <p class="text-muted">Les dates disponibles ne permettent pas de calculer la durée des mariages.</p>
+    <?php else : ?>
+      <p class="text-muted">Calculé sur <?= e($marriages['total']) ?> marriage(s) terminé(s) avec une date de décès connue.</p>
+      <div class="table-responsive">
+        <table class="table table-sm">
+          <tbody>
+            <tr><th>40 ans ou plus</th><td><?= e($marriages['forty']) ?> (<?= e($marriages['forty_rate']) ?> %)</td></tr>
+            <tr><th>50 ans ou plus</th><td><?= e($marriages['fifty']) ?> (<?= e($marriages['fifty_rate']) ?> %)</td></tr>
+            <tr><th>60 ans ou plus</th><td><?= e($marriages['sixty']) ?> (<?= e($marriages['sixty_rate']) ?> %)</td></tr>
+          </tbody>
+        </table>
+      </div>
+    <?php endif; ?>
+  </section>
+<?php endif; ?>
+
+<?php if (($statistics['parental_ages'] ?? null) !== null) : ?>
+  <section class="mt-4">
+    <div class="ppds-stat-title">
+      <h3 class="h5 mb-0">Âge moyen des parents par génération</h3>
+      <?php $ppdsNote('parental-ages', 'Âge du parent à la naissance de l’enfant, pour les dates exactes et les âges compris entre 15 et 70 ans. Les générations sont celles des parents.'); ?>
+    </div>
+    <?php if ($statistics['parental_ages'] === []) : ?>
+      <p class="text-muted">Des dates exactes de naissance sont nécessaires pour calculer cet indicateur.</p>
+    <?php else : ?>
+      <div class="table-responsive">
+        <table class="table table-sm">
+          <thead><tr><th>Génération des parents</th><th>Calculs</th><th>Âge moyen</th></tr></thead>
+          <tbody>
+            <?php foreach ($statistics['parental_ages'] as $row) : ?>
+              <tr><th><?= e($row['label']) ?></th><td><?= e($row['total']) ?></td><td><?= e($row['average']) ?> ans</td></tr>
+            <?php endforeach ?>
+          </tbody>
+        </table>
+      </div>
+    <?php endif; ?>
+  </section>
+<?php endif; ?>
+
+<?php if (($statistics['same_name_marriages'] ?? null) !== null) : ?>
+  <?php $same_name = $statistics['same_name_marriages']; ?>
+  <section class="mt-4">
+    <div class="ppds-stat-title">
+      <h3 class="h5 mb-0">Mariages entre personnes de même nom</h3>
+      <?php $ppdsNote('same-name', 'Comparaison des noms de famille des deux époux, sans afficher leur identité.'); ?>
+    </div>
+    <?php if ($same_name['total'] === 0) : ?>
+      <p class="text-muted">Aucun couple avec les deux noms de famille connus ne permet ce calcul.</p>
+    <?php else : ?>
+      <p><?= e($same_name['same']) ?> mariage(s) sur <?= e($same_name['total']) ?> couple(s) avec les deux noms connus, soit <?= e($same_name['rate']) ?> %.</p>
+    <?php endif; ?>
+  </section>
+<?php endif; ?>
+
+<?php if (($statistics['spouse_counts'] ?? null) !== null) : ?>
+  <?php $spouses = $statistics['spouse_counts']; ?>
+  <section class="mt-4">
+    <div class="ppds-stat-title">
+      <h3 class="h5 mb-0">Nombre de conjoints</h3>
+      <?php $ppdsNote('spouse-counts', 'Nombre de familles dans lesquelles la personne apparaît comme époux, dans les familles visibles.'); ?>
+    </div>
+    <p class="text-muted">Moyenne de <?= e($spouses['average']) ?> conjoint(s) parmi les personnes avec au moins un conjoint rattaché.</p>
+    <div class="table-responsive">
+      <table class="table table-sm">
+        <tbody>
+          <tr><th>Sans conjoint rattaché</th><td><?= e($spouses['without']) ?></td></tr>
+          <tr><th>1 conjoint</th><td><?= e($spouses['one']) ?></td></tr>
+          <tr><th>2 conjoints</th><td><?= e($spouses['two']) ?></td></tr>
+          <tr><th>3 conjoints ou plus</th><td><?= e($spouses['three_plus']) ?></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+<?php endif; ?>
+
+<?php if (($statistics['grandparent_ages'] ?? null) !== null) : ?>
+  <?php $grandparents = $statistics['grandparent_ages']; ?>
+  <section class="mt-4">
+    <div class="ppds-stat-title">
+      <h3 class="h5 mb-0">Âge des grands-parents à la naissance des petits-enfants</h3>
+      <?php $ppdsNote('grandparent-ages', 'Moyenne calculée avec des dates exactes et des âges plausibles de 30 à 110 ans.'); ?>
+    </div>
+    <?php if ($grandparents['total'] === 0) : ?>
+      <p class="text-muted">Des dates exactes de naissance sont nécessaires pour calculer cet âge moyen.</p>
+    <?php else : ?>
+      <p>Âge moyen : <strong><?= e($grandparents['average']) ?> ans</strong> sur <?= e($grandparents['total']) ?> calcul(s), avec des âges de <?= e($grandparents['minimum']) ?> à <?= e($grandparents['maximum']) ?> ans.</p>
+    <?php endif; ?>
+  </section>
+<?php endif; ?>
+
+<?php if (($statistics['childless'] ?? null) !== null) : ?>
+  <?php $childless = $statistics['childless']; ?>
+  <section class="mt-4">
+    <div class="ppds-stat-title">
+      <h3 class="h5 mb-0">Personnes sans enfant connu</h3>
+      <?php $ppdsNote('childless', 'Personnes sans enfant rattaché dans les familles visibles ; cela ne signifie pas qu’elles n’ont pas eu d’enfant.'); ?>
+    </div>
+    <p><?= e($childless['without']) ?> fiche(s) sur <?= e($childless['total']) ?>, soit <?= e($childless['rate']) ?> %, sans enfant rattaché dans les familles visibles.</p>
+  </section>
+<?php endif; ?>

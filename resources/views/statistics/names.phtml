@@ -1,0 +1,84 @@
+<?php if (($statistics['given_names'] ?? []) !== [] || ($statistics['surnames'] ?? []) !== []) : ?>
+  <div class="row mt-3">
+    <?php if (($statistics['given_names'] ?? []) !== []) : ?>
+      <div class="col-md-6 mb-4">
+        <div class="ppds-stat-title">
+          <h3 class="h5 mb-0">Prénoms les plus fréquents</h3>
+          <?php $ppdsNote('given-names', 'Classement des prénoms portés par les fiches visibles, sans afficher les identités.'); ?>
+        </div>
+        <ul class="list-group">
+          <?php foreach ($statistics['given_names'] as $item) : ?>
+            <li class="list-group-item d-flex justify-content-between align-items-center">
+              <?= e($item['label']) ?><span class="badge bg-secondary"><?= e($item['value']) ?></span>
+            </li>
+          <?php endforeach ?>
+        </ul>
+      </div>
+    <?php endif; ?>
+    <?php if (($statistics['surnames'] ?? []) !== []) : ?>
+      <div class="col-md-6 mb-4">
+        <div class="ppds-stat-title">
+          <h3 class="h5 mb-0">Noms de famille les plus fréquents</h3>
+          <?php $ppdsNote('surnames', 'Classement des noms de famille portés par les fiches visibles.'); ?>
+        </div>
+        <ul class="list-group">
+          <?php foreach ($statistics['surnames'] as $item) : ?>
+            <li class="list-group-item d-flex justify-content-between align-items-center">
+              <?= e($item['label']) ?><span class="badge bg-secondary"><?= e($item['value']) ?></span>
+            </li>
+          <?php endforeach ?>
+        </ul>
+      </div>
+    <?php endif; ?>
+  </div>
+<?php endif; ?>
+
+<?php if (!empty($statistics['names_by_century'])) : ?>
+  <section class="mt-4">
+    <div class="ppds-stat-title">
+      <h3 class="h5 mb-0">Prénoms par sexe et siècle</h3>
+      <?php $ppdsNote('names-century', 'Siècle calculé à partir de l’année de naissance ; les trois prénoms les plus fréquents sont affichés.'); ?>
+    </div>
+    <div class="table-responsive">
+      <table class="table table-sm">
+        <thead><tr><th>Siècle</th><th>Hommes</th><th>Femmes</th></tr></thead>
+        <tbody>
+          <?php foreach ($statistics['names_by_century'] as $row) : ?>
+            <tr>
+              <th><?= e($row['label']) ?></th>
+              <td>
+                <?php if ($row['male'] === []) : ?>—<?php endif; ?>
+                <?php foreach (array_slice($row['male'], 0, 3) as $name) : ?><div><?= e($name['label']) ?> (<?= e($name['value']) ?>)</div><?php endforeach ?>
+              </td>
+              <td>
+                <?php if ($row['female'] === []) : ?>—<?php endif; ?>
+                <?php foreach (array_slice($row['female'], 0, 3) as $name) : ?><div><?= e($name['label']) ?> (<?= e($name['value']) ?>)</div><?php endforeach ?>
+              </td>
+            </tr>
+          <?php endforeach ?>
+        </tbody>
+      </table>
+    </div>
+  </section>
+<?php endif; ?>
+
+<?php if (!empty($statistics['local_names'])) : ?>
+  <section class="mt-4">
+    <div class="ppds-stat-title">
+      <h3 class="h5 mb-0">Prénoms les plus fréquents par commune</h3>
+      <?php $ppdsNote('local-names', 'Classement basé sur le lieu de naissance et les prénoms des fiches visibles.'); ?>
+    </div>
+    <div class="row">
+      <?php foreach ($statistics['local_names'] as $commune) : ?>
+        <div class="col-md-4 mb-3">
+          <h4 class="h6"><?= e($commune['label']) ?> <span class="badge bg-secondary"><?= e($commune['total']) ?></span></h4>
+          <ul class="list-group">
+            <?php foreach ($commune['names'] as $name) : ?>
+              <li class="list-group-item d-flex justify-content-between align-items-center"><?= e($name['label']) ?><span class="badge bg-secondary"><?= e($name['value']) ?></span></li>
+            <?php endforeach ?>
+          </ul>
+        </div>
+      <?php endforeach ?>
+    </div>
+  </section>
+<?php endif; ?>

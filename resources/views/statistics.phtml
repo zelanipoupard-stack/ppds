@@ -2,7 +2,47 @@
 
 declare(strict_types=1);
 
+$member_view = $member_view ?? false;
+$active_theme = $active_theme ?? 'overview';
+$statistics_url = $statistics_url ?? '';
+$ppdsNote = static function (string $id, string $text): void {
+    ?>
+    <details class="ppds-stat-note">
+      <summary aria-label="Explication : <?= e($text) ?>" aria-controls="ppds-note-<?= e($id) ?>">?</summary>
+      <div class="ppds-stat-note-content" id="ppds-note-<?= e($id) ?>"><?= e($text) ?></div>
+    </details>
+    <?php
+};
+$themes = [
+    'overview' => ['label' => 'Vue d’ensemble'],
+    'families' => ['label' => 'Familles et mariages'],
+    'names' => ['label' => 'Noms et prénoms'],
+    'places' => ['label' => 'Lieux'],
+    'quality' => ['label' => 'Qualité et sources'],
+];
+
+foreach ($themes as $key => &$theme) {
+    ob_start();
+    include __DIR__ . '/statistics/' . $key . '.phtml';
+    $theme['content'] = ob_get_clean();
+}
+unset($theme);
+$visible_themes = array_filter($themes, static fn (array $theme): bool => trim($theme['content']) !== '');
 ?>
+<style>
+  .ppds-stat-title { display: flex; align-items: center; gap: .4rem; }
+  .ppds-stat-note { position: relative; display: inline-block; }
+  .ppds-stat-note > summary { display: inline-flex; align-items: center; justify-content: center; width: 1.5rem; height: 1.5rem; border: 1px solid #6c757d; border-radius: 50%; cursor: pointer; list-style: none; font-size: .85rem; font-weight: 700; }
+  .ppds-stat-note > summary::-webkit-details-marker { display: none; }
+  .ppds-stat-note-content { position: absolute; z-index: 1050; top: calc(100% + .35rem); left: 0; width: 22rem; max-width: 80vw; padding: .75rem; background: #fff; color: #212529; border: 1px solid #adb5bd; border-radius: .375rem; box-shadow: 0 .25rem .75rem rgba(0, 0, 0, .2); }
+  .ppds-stat-tabs { flex-wrap: wrap; }
+  .ppds-statistics-heat td { min-width: 2.5rem; text-align: center; }
+  .ppds-heat-0 { background: #f1f3f5; }
+  .ppds-heat-1 { background: #dbeafe; }
+  .ppds-heat-2 { background: #93c5fd; }
+  .ppds-heat-3 { background: #3b82f6; color: #fff; }
+  .ppds-heat-4 { background: #1d4ed8; color: #fff; }
+</style>
 <h2 class="wt-page-title"><?= e($title) ?></h2>
 <p class="text-muted">Les indicateurs affichés dépendent des droits de connexion et des réglages PPDS.</p>
 
@@ -10,400 +50,41 @@ declare(strict_types=1);
   <p><a href="<?= e($settings_url) ?>">Régler les statistiques PPDS</a></p>
 <?php endif; ?>
 
-<?php if ($statistics['cards'] !== []) : ?>
-  <div class="row">
-    <?php foreach ($statistics['cards'] as $card) : ?>
-      <div class="col-sm-6 col-xl-4 mb-3">
-        <div class="card h-100 shadow-sm">
-          <div class="card-body">
-            <h3 class="h6 text-muted"><?= e($card['label']) ?></h3>
-            <p class="display-6 mb-1"><?= e($card['value']) ?></p>
-            <p class="small text-muted mb-0"><?= e($card['detail']) ?></p>
-          </div>
-        </div>
-      </div>
-    <?php endforeach ?>
-  </div>
-<?php endif; ?>
-
-<?php if ($statistics['given_names'] !== [] || $statistics['surnames'] !== []) : ?>
-  <div class="row mt-3">
-    <?php if ($statistics['given_names'] !== []) : ?>
-      <div class="col-md-6 mb-4">
-        <h3 class="h5">Prénoms les plus fréquents</h3>
-        <ul class="list-group">
-          <?php foreach ($statistics['given_names'] as $item) : ?>
-            <li class="list-group-item d-flex justify-content-between align-items-center">
-              <?= e($item['label']) ?>
-              <span class="badge bg-secondary"><?= e($item['value']) ?></span>
-            </li>
-          <?php endforeach ?>
-        </ul>
-      </div>
-    <?php endif; ?>
-    <?php if ($statistics['surnames'] !== []) : ?>
-      <div class="col-md-6 mb-4">
-        <h3 class="h5">Noms de famille les plus fréquents</h3>
-        <ul class="list-group">
-          <?php foreach ($statistics['surnames'] as $item) : ?>
-            <li class="list-group-item d-flex justify-content-between align-items-center">
-              <?= e($item['label']) ?>
-              <span class="badge bg-secondary"><?= e($item['value']) ?></span>
-            </li>
-          <?php endforeach ?>
-        </ul>
-      </div>
-    <?php endif; ?>
-  </div>
-<?php endif; ?>
-
-<?php if ($statistics['calendar'] !== []) : ?>
-  <section class="mt-3">
-    <h3 class="h5">Événements par décennie</h3>
-    <div class="table-responsive">
-      <table class="table table-sm table-striped">
-        <thead>
-          <tr>
-            <th>Décennie</th>
-            <th>Naissances</th>
-            <th>Mariages</th>
-            <th>Décès</th>
-          </tr>
-        </thead>
-        <tbody>
-          <?php foreach ($statistics['calendar'] as $row) : ?>
-            <tr>
-              <td><?= e($row['label']) ?></td>
-              <td><?= e($row['birth']) ?></td>
-              <td><?= e($row['marriage']) ?></td>
-              <td><?= e($row['death']) ?></td>
-            </tr>
-          <?php endforeach ?>
-        </tbody>
-      </table>
-    </div>
-  </section>
-<?php endif; ?>
-
-<?php if ($statistics['places'] !== null) : ?>
-  <section class="mt-4">
-    <h3 class="h5">Lieux de la famille</h3>
-    <div class="row">
-      <?php if ($statistics['places']['communes'] !== []) : ?>
-        <div class="col-md-4 mb-3">
-          <h4 class="h6">Communes les plus fréquentes</h4>
-          <ul class="list-group">
-            <?php foreach ($statistics['places']['communes'] as $item) : ?>
-              <li class="list-group-item d-flex justify-content-between align-items-center">
-                <?= e($item['label']) ?>
-                <span class="badge bg-secondary"><?= e($item['value']) ?></span>
-              </li>
-            <?php endforeach ?>
-          </ul>
-        </div>
-      <?php endif; ?>
-      <?php if ($statistics['places']['regions'] !== []) : ?>
-        <div class="col-md-4 mb-3">
-          <h4 class="h6">Régions ou pays</h4>
-          <ul class="list-group">
-            <?php foreach ($statistics['places']['regions'] as $item) : ?>
-              <li class="list-group-item d-flex justify-content-between align-items-center">
-                <?= e($item['label']) ?>
-                <span class="badge bg-secondary"><?= e($item['value']) ?></span>
-              </li>
-            <?php endforeach ?>
-          </ul>
-        </div>
-      <?php endif; ?>
-      <?php if ($statistics['places']['shared'] !== []) : ?>
-        <div class="col-md-4 mb-3">
-          <h4 class="h6">Lieux partagés entre familles</h4>
-          <ul class="list-group">
-            <?php foreach ($statistics['places']['shared'] as $item) : ?>
-              <li class="list-group-item d-flex justify-content-between align-items-center">
-                <?= e($item['label']) ?>
-                <span class="badge bg-secondary"><?= e($item['value']) ?></span>
-              </li>
-            <?php endforeach ?>
-          </ul>
-        </div>
-      <?php endif; ?>
-    </div>
-    <?php if ($statistics['places']['communes'] === [] && $statistics['places']['regions'] === [] && $statistics['places']['shared'] === []) : ?>
-      <p class="text-muted">Aucun lieu renseigné ne permet de calculer ces indicateurs.</p>
-    <?php else : ?>
-      <p class="small text-muted">Les régions sont déduites de la hiérarchie des libellés de lieux. Les lieux partagés sont rattachés à au moins deux familles parentes.</p>
-    <?php endif; ?>
-  </section>
-<?php endif; ?>
-
-<?php if ($statistics['durable_marriages'] !== null) : ?>
-  <?php $marriages = $statistics['durable_marriages']; ?>
-  <section class="mt-4">
-    <h3 class="h5">Mariages durables</h3>
-    <?php if ($marriages['total'] === 0) : ?>
-      <p class="text-muted">Les dates disponibles ne permettent pas de calculer la durée des mariages.</p>
-    <?php else : ?>
-      <p class="text-muted">Calculé sur <?= e($marriages['total']) ?> marriage(s) terminé(s) avec une date de décès connue.</p>
-      <div class="table-responsive">
-        <table class="table table-sm">
-          <tbody>
-            <tr><th>40 ans ou plus</th><td><?= e($marriages['forty']) ?> (<?= e($marriages['forty_rate']) ?> %)</td></tr>
-            <tr><th>50 ans ou plus</th><td><?= e($marriages['fifty']) ?> (<?= e($marriages['fifty_rate']) ?> %)</td></tr>
-            <tr><th>60 ans ou plus</th><td><?= e($marriages['sixty']) ?> (<?= e($marriages['sixty_rate']) ?> %)</td></tr>
-          </tbody>
-        </table>
-      </div>
-    <?php endif; ?>
-  </section>
-<?php endif; ?>
-
-<?php if (($statistics['quality'] ?? null) !== null) : ?>
-  <?php $quality = $statistics['quality']; ?>
-  <section class="mt-4">
-    <h3 class="h5">Qualité des dates et des lieux</h3>
-    <p class="small text-muted">Calculé sur les événements présents dans les fiches et familles visibles.</p>
-    <h4 class="h6">Précision des dates</h4>
-    <div class="table-responsive">
-      <table class="table table-sm">
-        <thead>
-          <tr><th>Événement</th><th>Total</th><th>Exact</th><th>Année seule</th><th>Approximative</th><th>Manquante</th></tr>
-        </thead>
-        <tbody>
-          <?php foreach ($quality['dates'] as $row) : ?>
-            <tr>
-              <th><?= e($row['label']) ?></th>
-              <td><?= e($row['total']) ?></td>
-              <td><?= e($row['exact']) ?> (<?= e($row['exact_rate']) ?> %)</td>
-              <td><?= e($row['year']) ?> (<?= e($row['year_rate']) ?> %)</td>
-              <td><?= e($row['approximate']) ?> (<?= e($row['approximate_rate']) ?> %)</td>
-              <td><?= e($row['missing']) ?> (<?= e($row['missing_rate']) ?> %)</td>
-            </tr>
-          <?php endforeach ?>
-        </tbody>
-      </table>
-    </div>
-    <h4 class="h6">Lieux renseignés</h4>
-    <div class="table-responsive">
-      <table class="table table-sm">
-        <thead>
-          <tr><th>Événement</th><th>Total</th><th>Sans lieu</th><th>Lieu sans GPS complet</th></tr>
-        </thead>
-        <tbody>
-          <?php foreach ($quality['places'] as $row) : ?>
-            <tr>
-              <th><?= e($row['label']) ?></th>
-              <td><?= e($row['total']) ?></td>
-              <td><?= e($row['without_place']) ?> (<?= e($row['without_place_rate']) ?> %)</td>
-              <td><?= e($row['without_gps']) ?> (<?= e($row['without_gps_rate']) ?> % des lieux)</td>
-            </tr>
-          <?php endforeach ?>
-        </tbody>
-      </table>
-    </div>
-    <?php if ($quality['variants'] !== []) : ?>
-      <h4 class="h6">Lieux écrits plusieurs façons</h4>
-      <ul class="list-group">
-        <?php foreach ($quality['variants'] as $item) : ?>
-          <li class="list-group-item d-flex justify-content-between align-items-center">
-            <span><strong><?= e($item['label']) ?></strong> : <?= e(implode(', ', array_column($item['variants'], 'label'))) ?></span>
-            <span class="badge bg-secondary"><?= e($item['events']) ?></span>
-          </li>
-        <?php endforeach ?>
-      </ul>
-    <?php endif; ?>
-  </section>
-<?php endif; ?>
-
-<?php if (($statistics['sources_detail'] ?? null) !== null) : ?>
-  <?php $sources = $statistics['sources_detail']; ?>
-  <section class="mt-4">
-    <h3 class="h5">Sources détaillées</h3>
-    <div class="table-responsive">
-      <table class="table table-sm">
-        <thead><tr><th>Événement</th><th>Total</th><th>Avec source</th><th>Taux</th></tr></thead>
-        <tbody>
-          <?php foreach ($sources['events'] as $row) : ?>
-            <tr><th><?= e($row['label']) ?></th><td><?= e($row['total']) ?></td><td><?= e($row['sourced']) ?></td><td><?= e($row['rate']) ?> %</td></tr>
-          <?php endforeach ?>
-        </tbody>
-      </table>
-    </div>
-    <p class="small text-muted">
-      Fiches individuelles avec au moins une source : <?= e($sources['individual_sourced']) ?> sur <?= e($sources['individual_total']) ?> (<?= e($sources['individual_rate']) ?> %).
-      Nombre moyen de citations de source par fiche : <?= e($sources['average_sources']) ?>.
-    </p>
-  </section>
-<?php endif; ?>
-
-<?php if (($statistics['branches_detail'] ?? null) !== null) : ?>
-  <?php $branches = $statistics['branches_detail']; ?>
-  <section class="mt-4">
-    <h3 class="h5">Documentation des branches</h3>
-    <?php if ($branches['rows'] === []) : ?>
-      <p class="text-muted">Les liens familiaux visibles ne permettent pas de distinguer de branches.</p>
-    <?php else : ?>
-      <div class="table-responsive">
-        <table class="table table-sm">
-          <thead><tr><th>Branche</th><th>Personnes</th><th>Sourcées</th><th>Taux de sources</th></tr></thead>
-          <tbody>
-            <?php foreach ($branches['rows'] as $row) : ?>
-              <tr><th><?= e($row['label']) ?></th><td><?= e($row['total']) ?></td><td><?= e($row['sourced']) ?></td><td><?= e($row['source_rate']) ?> %</td></tr>
-            <?php endforeach ?>
-          </tbody>
-        </table>
-      </div>
-    <?php endif; ?>
-    <p class="small text-muted">Lignées détectées à partir des familles visibles ; une personne peut appartenir à plusieurs branches.</p>
-    <?php if ($branches['limited']) : ?><p class="small text-muted">Certaines lignées très vastes ont été limitées pour conserver des temps de calcul raisonnables.</p><?php endif; ?>
-  </section>
-<?php endif; ?>
-
-<?php if (($statistics['same_name_marriages'] ?? null) !== null) : ?>
-  <?php $same_name = $statistics['same_name_marriages']; ?>
-  <section class="mt-4">
-    <h3 class="h5">Mariages entre personnes de même nom</h3>
-    <?php if ($same_name['total'] === 0) : ?>
-      <p class="text-muted">Aucun couple avec les deux noms de famille connus ne permet ce calcul.</p>
-    <?php else : ?>
-      <p><?= e($same_name['same']) ?> mariage(s) sur <?= e($same_name['total']) ?> couple(s) avec les deux noms connus, soit <?= e($same_name['rate']) ?> %.</p>
-    <?php endif; ?>
-  </section>
-<?php endif; ?>
-
-<?php if (!empty($statistics['names_by_century'])) : ?>
-  <section class="mt-4">
-    <h3 class="h5">Prénoms par sexe et siècle</h3>
-    <div class="table-responsive">
-      <table class="table table-sm">
-        <thead><tr><th>Siècle</th><th>Hommes</th><th>Femmes</th></tr></thead>
-        <tbody>
-          <?php foreach ($statistics['names_by_century'] as $row) : ?>
-            <tr>
-              <th><?= e($row['label']) ?></th>
-              <td>
-                <?php if ($row['male'] === []) : ?>—<?php endif; ?>
-                <?php foreach (array_slice($row['male'], 0, 3) as $name) : ?><div><?= e($name['label']) ?> (<?= e($name['value']) ?>)</div><?php endforeach ?>
-              </td>
-              <td>
-                <?php if ($row['female'] === []) : ?>—<?php endif; ?>
-                <?php foreach (array_slice($row['female'], 0, 3) as $name) : ?><div><?= e($name['label']) ?> (<?= e($name['value']) ?>)</div><?php endforeach ?>
-              </td>
-            </tr>
-          <?php endforeach ?>
-        </tbody>
-      </table>
-    </div>
-  </section>
-<?php endif; ?>
-
-<?php if (!empty($statistics['local_names'])) : ?>
-  <section class="mt-4">
-    <h3 class="h5">Prénoms les plus fréquents par commune</h3>
-    <div class="row">
-      <?php foreach ($statistics['local_names'] as $commune) : ?>
-        <div class="col-md-4 mb-3">
-          <h4 class="h6"><?= e($commune['label']) ?> <span class="badge bg-secondary"><?= e($commune['total']) ?></span></h4>
-          <ul class="list-group">
-            <?php foreach ($commune['names'] as $name) : ?>
-              <li class="list-group-item d-flex justify-content-between align-items-center"><?= e($name['label']) ?><span class="badge bg-secondary"><?= e($name['value']) ?></span></li>
-            <?php endforeach ?>
-          </ul>
-        </div>
+<?php if ($visible_themes === []) : ?>
+  <div class="alert alert-info">Aucune statistique n’est visible avec vos droits. Un administrateur peut modifier les réglages PPDS.</div>
+<?php elseif ($member_view) : ?>
+  <div class="row ppds-statistics-members">
+    <div class="col-lg-6">
+      <?php foreach (['overview', 'quality'] as $key) : ?>
+        <?php if (isset($visible_themes[$key])) : ?><?= $visible_themes[$key]['content'] ?><?php endif; ?>
       <?php endforeach ?>
     </div>
-  </section>
-<?php endif; ?>
-
-<?php if (($statistics['spouse_counts'] ?? null) !== null) : ?>
-  <?php $spouses = $statistics['spouse_counts']; ?>
-  <section class="mt-4">
-    <h3 class="h5">Nombre de conjoints</h3>
-    <p class="text-muted">Moyenne de <?= e($spouses['average']) ?> conjoint(s) parmi les personnes avec au moins un conjoint rattaché.</p>
-    <div class="table-responsive">
-      <table class="table table-sm">
-        <tbody>
-          <tr><th>Sans conjoint rattaché</th><td><?= e($spouses['without']) ?></td></tr>
-          <tr><th>1 conjoint</th><td><?= e($spouses['one']) ?></td></tr>
-          <tr><th>2 conjoints</th><td><?= e($spouses['two']) ?></td></tr>
-          <tr><th>3 conjoints ou plus</th><td><?= e($spouses['three_plus']) ?></td></tr>
-        </tbody>
-      </table>
+    <div class="col-lg-6">
+      <?php foreach (['families', 'names', 'places'] as $key) : ?>
+        <?php if (isset($visible_themes[$key])) : ?><?= $visible_themes[$key]['content'] ?><?php endif; ?>
+      <?php endforeach ?>
     </div>
-  </section>
-<?php endif; ?>
-
-<?php if (($statistics['grandparent_ages'] ?? null) !== null) : ?>
-  <?php $grandparents = $statistics['grandparent_ages']; ?>
-  <section class="mt-4">
-    <h3 class="h5">Âge des grands-parents à la naissance des petits-enfants</h3>
-    <?php if ($grandparents['total'] === 0) : ?>
-      <p class="text-muted">Des dates exactes de naissance sont nécessaires pour calculer cet âge moyen.</p>
-    <?php else : ?>
-      <p>Âge moyen : <strong><?= e($grandparents['average']) ?> ans</strong> sur <?= e($grandparents['total']) ?> calcul(s), avec des âges de <?= e($grandparents['minimum']) ?> à <?= e($grandparents['maximum']) ?> ans.</p>
-    <?php endif; ?>
-  </section>
-<?php endif; ?>
-
-<?php if (($statistics['childless'] ?? null) !== null) : ?>
-  <?php $childless = $statistics['childless']; ?>
-  <section class="mt-4">
-    <h3 class="h5">Personnes sans enfant connu</h3>
-    <p><?= e($childless['without']) ?> fiche(s) sur <?= e($childless['total']) ?>, soit <?= e($childless['rate']) ?> %, sans enfant rattaché dans les familles visibles.</p>
-  </section>
-<?php endif; ?>
-
-<?php if ($statistics['health'] !== null) : ?>
-  <?php $health = $statistics['health']; ?>
-  <section class="mt-4">
-    <h3 class="h5">Santé de l’arbre</h3>
-    <p class="text-muted">Ces indicateurs signalent des points à vérifier dans les données. Ils ne constituent pas un diagnostic définitif.</p>
-
-    <?php if ($health['total'] === 0) : ?>
-      <div class="alert alert-info">Aucune fiche visible ne permet de calculer le diagnostic.</div>
-    <?php else : ?>
-      <div class="row">
-        <div class="col-md-6 mb-3">
-          <div class="card h-100">
-            <div class="card-body">
-              <h4 class="h6 text-muted">Fiches complètes</h4>
-              <p class="display-6 mb-1"><?= e($health['complete_rate']) ?> %</p>
-              <p class="small text-muted mb-0">Nom, date de naissance et lieu de naissance renseignés.</p>
-            </div>
-          </div>
-        </div>
-        <div class="col-md-6 mb-3">
-          <div class="card h-100">
-            <div class="card-body">
-              <h4 class="h6 text-muted">Individus sourcés</h4>
-              <p class="display-6 mb-1"><?= e($health['source_rate']) ?> %</p>
-              <p class="small text-muted mb-0">Au moins une citation de source sur la fiche.</p>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <div class="table-responsive">
-        <table class="table table-sm">
-          <tbody>
-            <tr><th>Fiches sans nom</th><td><?= e($health['missing_name']) ?></td></tr>
-            <tr><th>Fiches sans date de naissance</th><td><?= e($health['missing_birth_date']) ?></td></tr>
-            <tr><th>Fiches sans lieu de naissance</th><td><?= e($health['missing_birth_place']) ?></td></tr>
-            <tr><th>Données inconnues (naissance exacte, décès, profession)</th><td><?= e($health['unknown']) ?> (<?= e($health['unknown_rate']) ?> %)</td></tr>
-            <tr><th>Individus isolés</th><td><?= e($health['isolated']) ?></td></tr>
-            <tr><th>Groupes de doublons possibles</th><td><?= e($health['duplicates']) ?></td></tr>
-            <tr><th>Décès avant la naissance</th><td><?= e($health['death_before_birth']) ?></td></tr>
-            <tr><th>Mariages avant la naissance d’un époux</th><td><?= e($health['marriage_before_birth']) ?></td></tr>
-            <tr><th>Familles avec un parent né après son enfant</th><td><?= e($health['parent_after_child']) ?></td></tr>
-            <tr><th>Naissances rapprochées à vérifier</th><td><?= e($health['close_births']) ?></td></tr>
-          </tbody>
-        </table>
-      </div>
-      <p class="small text-muted">Les doublons possibles et les naissances rapprochées doivent être vérifiés manuellement ; ces derniers peuvent correspondre à des naissances multiples.</p>
-    <?php endif; ?>
-  </section>
-<?php endif; ?>
-
-<?php if ($statistics['cards'] === [] && $statistics['given_names'] === [] && $statistics['surnames'] === [] && $statistics['calendar'] === [] && $statistics['places'] === null && $statistics['durable_marriages'] === null && ($statistics['quality'] ?? null) === null && ($statistics['sources_detail'] ?? null) === null && ($statistics['branches_detail'] ?? null) === null && ($statistics['same_name_marriages'] ?? null) === null && empty($statistics['names_by_century']) && empty($statistics['local_names']) && ($statistics['spouse_counts'] ?? null) === null && ($statistics['grandparent_ages'] ?? null) === null && ($statistics['childless'] ?? null) === null && $statistics['health'] === null) : ?>
-  <div class="alert alert-info">Aucune statistique n’est visible avec vos droits. Un administrateur peut modifier les réglages PPDS.</div>
+  </div>
+<?php else : ?>
+  <?php
+  if (!isset($visible_themes[$active_theme])) {
+      $active_theme = array_key_first($visible_themes);
+  }
+  $separator = str_contains($statistics_url, '?') ? '&' : '?';
+  ?>
+  <?php if (count($visible_themes) > 1) : ?>
+    <ul class="nav nav-tabs ppds-stat-tabs" role="tablist">
+      <?php foreach ($visible_themes as $key => $theme) : ?>
+        <?php $theme_url = $statistics_url . $separator . 'theme=' . $key; ?>
+        <li class="nav-item" role="presentation">
+          <a class="nav-link <?= $key === $active_theme ? 'active' : '' ?>" href="<?= e($theme_url) ?>" role="tab" aria-controls="ppds-statistics-<?= e($key) ?>" aria-selected="<?= $key === $active_theme ? 'true' : 'false' ?>"><?= e($theme['label']) ?></a>
+        </li>
+      <?php endforeach ?>
+    </ul>
+  <?php endif; ?>
+  <div class="tab-content mt-3">
+    <?php foreach ($visible_themes as $key => $theme) : ?>
+      <div id="ppds-statistics-<?= e($key) ?>" role="tabpanel" <?= $key === $active_theme ? '' : 'hidden' ?>><?= $theme['content'] ?></div>
+    <?php endforeach ?>
+  </div>
 <?php endif; ?>

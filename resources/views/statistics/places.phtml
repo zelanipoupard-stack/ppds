@@ -1,0 +1,51 @@
+<?php if (($statistics['places'] ?? null) !== null) : ?>
+  <section class="mt-4">
+    <div class="ppds-stat-title">
+      <h3 class="h5 mb-0">Lieux de la famille</h3>
+      <?php $ppdsNote('places', 'Communes et régions sont déduites des libellés de lieux. Un lieu partagé est rattaché à au moins deux familles parentes.'); ?>
+    </div>
+    <div class="row">
+      <?php if ($statistics['places']['communes'] !== []) : ?>
+        <div class="col-md-4 mb-3">
+          <h4 class="h6">Communes les plus fréquentes</h4>
+          <ul class="list-group">
+            <?php foreach ($statistics['places']['communes'] as $item) : ?>
+              <li class="list-group-item d-flex justify-content-between align-items-center">
+                <?= e($item['label']) ?><span class="badge bg-secondary"><?= e($item['value']) ?></span>
+              </li>
+            <?php endforeach ?>
+          </ul>
+        </div>
+      <?php endif; ?>
+      <?php if ($statistics['places']['regions'] !== []) : ?>
+        <div class="col-md-4 mb-3">
+          <h4 class="h6">Régions ou pays</h4>
+          <ul class="list-group">
+            <?php foreach ($statistics['places']['regions'] as $item) : ?>
+              <li class="list-group-item d-flex justify-content-between align-items-center">
+                <?= e($item['label']) ?><span class="badge bg-secondary"><?= e($item['value']) ?></span>
+              </li>
+            <?php endforeach ?>
+          </ul>
+        </div>
+      <?php endif; ?>
+      <?php if ($statistics['places']['shared'] !== []) : ?>
+        <div class="col-md-4 mb-3">
+          <h4 class="h6">Lieux partagés entre familles</h4>
+          <ul class="list-group">
+            <?php foreach ($statistics['places']['shared'] as $item) : ?>
+              <li class="list-group-item d-flex justify-content-between align-items-center">
+                <?= e($item['label']) ?><span class="badge bg-secondary"><?= e($item['value']) ?></span>
+              </li>
+            <?php endforeach ?>
+          </ul>
+        </div>
+      <?php endif; ?>
+    </div>
+    <?php if ($statistics['places']['communes'] === [] && $statistics['places']['regions'] === [] && $statistics['places']['shared'] === []) : ?>
+      <p class="text-muted">Aucun lieu renseigné ne permet de calculer ces indicateurs.</p>
+    <?php else : ?>
+      <p class="small text-muted">Les régions sont déduites de la hiérarchie des libellés de lieux. Les lieux partagés sont rattachés à au moins deux familles parentes.</p>
+    <?php endif; ?>
+  </section>
+<?php endif; ?>
