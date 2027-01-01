@@ -159,3 +159,13 @@
     <?php if ($branches['limited']) : ?><p class="small text-muted">Certaines lignées très vastes ont été limitées pour conserver des temps de calcul raisonnables.</p><?php endif; ?>
   </section>
 <?php endif; ?>
+
+<?php if (($statistics['acts_sources'] ?? null) !== null) : ?>
+  <section class="mt-4">
+    <div class="ppds-stat-title">
+      <h3 class="h5 mb-0">Actes, dates et témoins</h3>
+      <?php $ppdsNote('acts-sources', 'Le trio recherche des sources contenant les mots acte, état civil, registre ou paroiss. Une date exacte contient jour, mois et année. Les témoins et parrains sont comptés par nom ; leurs identités ne sont affichées que lorsqu’un membre consulte un lot réservé aux membres.'); ?>
+    </div>
+    <?php $ppdsMetricList($statistics['acts_sources']); ?>
+  </section>
+<?php endif; ?>

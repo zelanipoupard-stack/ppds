@@ -52,3 +52,13 @@ use Fisharebest\Webtrees\I18N;
     <?php endif; ?>
   </section>
 <?php endif; ?>
+
+<?php if (($statistics['tree_structure'] ?? null) !== null) : ?>
+  <section class="mt-4">
+    <div class="ppds-stat-title">
+      <h3 class="h5 mb-0">Structure et implexe</h3>
+      <?php $ppdsNote('tree-structure', 'L’implexe mesure les ancêtres atteints par plusieurs chemins depuis la racine. La complétude compare les fiches visibles aux positions théoriques Sosa. Les branches sont comptées séparément ; le calcul est limité à 10 000 passages et 20 générations.'); ?>
+    </div>
+    <?php $ppdsMetricList($statistics['tree_structure']); ?>
+  </section>
+<?php endif; ?>

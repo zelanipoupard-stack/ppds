@@ -70,3 +70,13 @@
     </div>
   </section>
 <?php endif; ?>
+
+<?php if (($statistics['name_records'] ?? null) !== null) : ?>
+  <section class="mt-4">
+    <div class="ppds-stat-title">
+      <h3 class="h5 mb-0">Records de noms et prénoms</h3>
+      <?php $ppdsNote('name-records', 'Les variantes regroupent les graphies après suppression des accents et signes. La transmission compare le prénom de l’enfant à celui des parents ou grands-parents visibles. Les initiales sont calculées sur les prénoms.'); ?>
+    </div>
+    <?php $ppdsMetricList($statistics['name_records']); ?>
+  </section>
+<?php endif; ?>

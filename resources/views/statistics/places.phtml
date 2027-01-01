@@ -49,3 +49,13 @@
     <?php endif; ?>
   </section>
 <?php endif; ?>
+
+<?php if (($statistics['mobility'] ?? null) !== null) : ?>
+  <section class="mt-4">
+    <div class="ppds-stat-title">
+      <h3 class="h5 mb-0">Mobilité et distances</h3>
+      <?php $ppdsNote('mobility', 'Les distances sont calculées à vol d’oiseau à partir des coordonnées GPS visibles. La migration compare les communes de naissance et de décès. Le centre est la moyenne des positions de tous les événements géolocalisés visibles.'); ?>
+    </div>
+    <?php $ppdsMetricList($statistics['mobility']); ?>
+  </section>
+<?php endif; ?>
