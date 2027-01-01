@@ -84,22 +84,8 @@ PPDS respecte les règles de confidentialité de webtrees : les personnes vivant
 
 Sur la carte publique, les visiteurs non connectés ne voient pas les personnes vivantes et ne reçoivent pas de liens vers les fiches ; les membres connectés conservent le comportement normal. Le masquage visuel optionnel ne remplace pas ces droits webtrees et ne protège pas les données côté serveur.
 
-## Évolutions des PR
-
-- **PR #1 à #7 :** socle sécurisé, découpage en 24 fichiers PHP, documentation, confidentialité et optimisations.
-- **PR #8 à #10 :** séparation des réglages, fil d’Ariane et correction du pied de page.
-- **PR #11 à #19 :** carte accessible aux visiteurs, confidentialité, branches, générations et statistiques.
-- **PR #20 :** passage à la version 1.0.0.
-- **PR #21 à #24 :** dates, badges, tri et affichage du nom dans l’annuaire.
-- **PR #25 à #31 :** modes publics, filtre couleur, cercles dynamiques, groupes sombres, aide et plein écran.
-- **PR #32 à #36 :** page Apparence, palettes, aperçu, contraste et personnalisation.
-- **PR #37 :** masquage visuel configurable pour les visiteurs.
-- **PR #38 :** ordre des familles parentes et parents par alliance en dernier.
-
 ## Licence et crédits
 
 Module personnalisé, distribué tel quel, sans garantie.
 
 La carte utilise **Leaflet** et **OpenStreetMap** ; leurs crédits sont affichés dans la carte.
-
-Les principales évolutions sont résumées dans la section « Évolutions des PR » ci-dessus.
