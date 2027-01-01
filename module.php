@@ -1201,6 +1201,7 @@ FWSEPIA;
     private const string PREF_STATS_URL     = 'ppds_footer_stats_url';
     private const string PREF_STATS_LABEL   = 'ppds_footer_stats_label';
     private const string PREF_STATS_PAGE_ENABLED = 'ppds_stats_page_enabled';
+    private const string PREF_STATS_SURVIVAL_YEAR = 'ppds_stats_survival_year';
     private const string PREF_STATS_VISIBILITY_PREFIX = 'ppds_stats_v_';
     private const string PREF_STATS_VISIBILITY_LEGACY_PREFIX = 'ppds_stats_visibility_';
     private const array STATISTICS_VISIBILITY_DEFAULTS = [
@@ -1229,6 +1230,7 @@ FWSEPIA;
         'tree_structure' => 'members',
         'acts_sources' => 'members',
         'professions' => 'members',
+        'generation_records' => 'members',
     ];
 
 

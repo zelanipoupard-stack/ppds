@@ -57,8 +57,18 @@ use Fisharebest\Webtrees\I18N;
   <section class="mt-4">
     <div class="ppds-stat-title">
       <h3 class="h5 mb-0">Structure et implexe</h3>
-      <?php $ppdsNote('tree-structure', 'L’implexe mesure les ancêtres atteints par plusieurs chemins depuis la racine. La complétude compare les fiches visibles aux positions théoriques Sosa. Les branches sont comptées séparément ; le calcul est limité à 10 000 passages et 20 générations.'); ?>
+      <?php $ppdsNote('tree-structure', 'L’implexe mesure les ancêtres atteints par plusieurs chemins depuis la racine. La complétude compare les fiches visibles aux positions théoriques Sosa. Les branches sont comptées séparément avec leur répartition filles/garçons ; le calcul est limité à 10 000 passages et 20 générations.'); ?>
     </div>
     <?php $ppdsMetricList($statistics['tree_structure']); ?>
+  </section>
+<?php endif; ?>
+
+<?php if (($statistics['generation_records'] ?? null) !== null) : ?>
+  <section class="mt-4">
+    <div class="ppds-stat-title">
+      <h3 class="h5 mb-0">Records générationnels</h3>
+      <?php $ppdsNote('generation-records', 'Les générations sont déduites des liens parent-enfant visibles. Le fossé compare les dates de naissance exactes dans une même génération ; les intervalles concernent les naissances parent-enfant plausibles. Le record de simultanéité utilise les années de naissance et de fin de vie connues.'); ?>
+    </div>
+    <?php $ppdsMetricList($statistics['generation_records']); ?>
   </section>
 <?php endif; ?>
