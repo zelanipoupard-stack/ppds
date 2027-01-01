@@ -123,8 +123,9 @@ trait PpdsStatisticsTrait
     {
         $settings = $this->ppdsStatisticsSettings();
         $version = $this->ppdsStatisticsChangeVersion($tree);
+        $root = trim((string) $tree->getPreference('PEDIGREE_ROOT_ID'));
 
-        return 'ppds-statistics|' . $tree->id() . '|' . Auth::accessLevel($tree) . '|' . (Auth::check() ? 'member' : 'visitor') . '|' . I18N::languageTag() . '|' . md5(serialize($settings)) . '|' . $version . '|' . date('Y') . '|' . (int) filemtime(__FILE__);
+        return 'ppds-statistics|' . $tree->id() . '|' . Auth::accessLevel($tree) . '|' . (Auth::check() ? 'member' : 'visitor') . '|' . I18N::languageTag() . '|' . md5(serialize($settings)) . '|' . md5($root) . '|' . $version . '|' . date('Y') . '|' . (int) filemtime(__FILE__);
     }
 
     private function ppdsStatisticsChangeVersion(Tree $tree): string
@@ -162,6 +163,7 @@ trait PpdsStatisticsTrait
             'completeness_matrix' => null,
             'birth_calendar' => null,
             'lifespan_distribution' => null,
+            'generation_table' => null,
         ];
         $needs_records = false;
 
@@ -184,9 +186,8 @@ trait PpdsStatisticsTrait
         $generation_families = null;
 
         if ($all_generations && !$needs_records) {
-            [$individuals, $families] = $this->ppdsStatisticsLoad($tree, Auth::PRIV_HIDE);
-            $generation_individuals = $individuals;
-            $generation_families = $families;
+            [$generation_individuals, $generation_families] = $this->ppdsStatisticsLoad($tree, Auth::PRIV_HIDE);
+            [$individuals, $families] = $this->ppdsStatisticsLoad($tree, $access_level);
         } else {
             [$individuals, $families] = $this->ppdsStatisticsLoad($tree, $access_level);
 
@@ -286,6 +287,7 @@ trait PpdsStatisticsTrait
         }
 
         if ($needs_generations) {
+            $data['generation_table'] = $this->ppdsStatisticsGenerationTable($tree, $individuals, $families);
             $hero[] = [
                 'label' => 'Générations',
                 'value' => I18N::number($this->ppdsStatisticsGenerations($generation_individuals ?? $individuals, $generation_families ?? $families)),
@@ -577,6 +579,139 @@ trait PpdsStatisticsTrait
         }
 
         return $generations;
+    }
+
+    private function ppdsStatisticsGenerationTable(Tree $tree, array $individuals, array $families): array
+    {
+        $requested = trim((string) $tree->getPreference('PEDIGREE_ROOT_ID'));
+
+        if ($requested === '') {
+            return ['rows' => [], 'error' => 'missing_root', 'limited' => false];
+        }
+
+        $root_xref = $requested;
+
+        if (!isset($individuals[$root_xref])) {
+            $root_xref = $this->resolveIndividualXref($tree, $requested);
+        }
+
+        if ($root_xref === null || !isset($individuals[$root_xref])) {
+            return ['rows' => [], 'error' => 'root_unavailable', 'limited' => false];
+        }
+
+        $family_children = [];
+
+        foreach ($families as $family_xref => $family) {
+            foreach ($family['children'] as $child_xref) {
+                $family_children[(string) $child_xref][] = (string) $family_xref;
+            }
+        }
+
+        $current = [(string) $root_xref];
+        $visited = [(string) $root_xref => true];
+        $rows = [];
+        $cumulative_actual = 0;
+        $cumulative_theoretical = 0;
+        $limited = false;
+
+        for ($generation = 0; $generation < 31 && $current !== []; $generation++) {
+            $theoretical = 2 ** $generation;
+            $years = [];
+
+            foreach ($current as $xref) {
+                $birth = $individuals[$xref]['birth'] ?? null;
+
+                if ($birth !== null && $birth->isOK()) {
+                    $year = $birth->gregorianYear();
+
+                    if ($year > 0) {
+                        $years[] = $year;
+                    }
+                }
+            }
+
+            $actual = count($current);
+            $cumulative_actual += $actual;
+            $cumulative_theoretical += $theoretical;
+
+            $rows[] = [
+                'generation' => $generation,
+                'actual' => $actual,
+                'theoretical' => $theoretical,
+                'cumulative_actual' => $cumulative_actual,
+                'cumulative_theoretical' => $cumulative_theoretical,
+                'year' => $years === [] ? null : (int) round(array_sum($years) / count($years)),
+                'year_count' => count($years),
+                'label' => $this->ppdsStatisticsGenerationLabel($generation),
+            ];
+
+            if ($generation === 30) {
+                break;
+            }
+
+            $next = [];
+
+            foreach ($current as $xref) {
+                $family_xrefs = $individuals[$xref]['parent_families'] ?? ($family_children[$xref] ?? []);
+
+                foreach ($family_xrefs as $family_xref) {
+                    if (!isset($families[$family_xref])) {
+                        continue;
+                    }
+
+                    $family = $families[$family_xref];
+
+                    foreach (['husband', 'wife'] as $parent_key) {
+                        $parent_xref = $family[$parent_key];
+
+                        if ($parent_xref === null) {
+                            continue;
+                        }
+
+                        $parent_xref = (string) $parent_xref;
+
+                        if (!isset($individuals[$parent_xref]) || isset($visited[$parent_xref])) {
+                            continue;
+                        }
+
+                        if (count($visited) >= self::MAX_ANCESTORS) {
+                            $limited = true;
+                            continue;
+                        }
+
+                        $visited[$parent_xref] = true;
+                        $next[] = $parent_xref;
+                    }
+
+                    break;
+                }
+            }
+
+            $current = $next;
+        }
+
+        return ['rows' => $rows, 'error' => null, 'limited' => $limited];
+    }
+
+    private function ppdsStatisticsGenerationLabel(int $generation): string
+    {
+        if ($generation === 0) {
+            return 'Individu racine';
+        }
+
+        if ($generation === 1) {
+            return 'Parents';
+        }
+
+        if ($generation === 2) {
+            return 'Grands-parents';
+        }
+
+        if ($generation === 3) {
+            return 'Arrière-grands-parents';
+        }
+
+        return 'Arrière×' . ($generation - 2) . ' grands-parents';
     }
 
     private function ppdsStatisticsAddAgeCards(array &$cards, array $individuals, array $families): void

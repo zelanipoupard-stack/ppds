@@ -1,0 +1,54 @@
+<?php
+use Fisharebest\Webtrees\I18N;
+?>
+<?php if (($statistics['generation_table'] ?? null) !== null) : ?>
+  <?php $generation_table = $statistics['generation_table']; ?>
+  <section class="mt-3">
+    <div class="ppds-stat-title">
+      <h3 class="h5 mb-0">Ascendance par génération</h3>
+      <?php $ppdsNote('generations', 'Table Sosa calculée depuis l’individu par défaut de l’arbre. Le premier nombre est le nombre de fiches visibles ; le second est le nombre théorique de positions. Les personnes déjà rencontrées ne sont comptées qu’une fois. L’époque de vie est la moyenne des années de naissance connues ; un tiret signifie qu’aucune année n’est visible.'); ?>
+    </div>
+
+    <?php if ($generation_table['error'] !== null) : ?>
+      <div class="alert alert-info">
+        <?= e($generation_table['error'] === 'missing_root'
+            ? 'Aucun individu par défaut n’est défini. Choisissez-le dans les préférences de l’arbre pour afficher cette table.'
+            : 'La racine de l’arbre est introuvable ou non visible avec vos droits.') ?>
+      </div>
+    <?php else : ?>
+      <div class="table-responsive">
+        <table class="table table-sm">
+          <thead>
+            <tr>
+              <th>Générations</th>
+              <th>Nombre d’individus</th>
+              <th>Nombre total d’individus (cumul)</th>
+              <th>Époque de vie</th>
+              <th>Ancêtres</th>
+            </tr>
+          </thead>
+          <tbody>
+            <?php foreach ($generation_table['rows'] as $row) : ?>
+              <?php $percentage = $row['theoretical'] > 0 ? min(100, round(100 * $row['actual'] / $row['theoretical'], 1)) : 0; ?>
+              <tr>
+                <th><?= e($row['generation']) ?></th>
+                <td>
+                  <div class="ppds-generation-count">
+                    <span class="ppds-bar-track" aria-hidden="true"><span class="ppds-bar-fill" style="width: <?= e($percentage) ?>%"></span></span>
+                    <span><?= e(I18N::number($row['actual'])) ?> / <?= e(I18N::number($row['theoretical'])) ?></span>
+                  </div>
+                </td>
+                <td><?= e(I18N::number($row['cumulative_actual'])) ?> / <?= e(I18N::number($row['cumulative_theoretical'])) ?></td>
+                <td><?= $row['year'] === null ? '—' : e($row['year']) ?></td>
+                <td><?= e($row['label']) ?></td>
+              </tr>
+            <?php endforeach ?>
+          </tbody>
+        </table>
+      </div>
+      <?php if ($generation_table['limited']) : ?>
+        <p class="small text-muted">La limite de sécurité a été atteinte ; les générations suivantes peuvent être incomplètes.</p>
+      <?php endif; ?>
+    <?php endif; ?>
+  </section>
+<?php endif; ?>

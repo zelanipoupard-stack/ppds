@@ -33,6 +33,7 @@ $ppdsBarList = static function (array $items): void {
 };
 $themes = [
     'overview' => ['label' => 'Vue d’ensemble'],
+    'generations' => ['label' => 'Générations'],
     'names' => ['label' => 'Noms et prénoms'],
     'life_span' => ['label' => 'Durée de vie'],
     'families' => ['label' => 'Familles et mariages'],
@@ -65,6 +66,8 @@ $visible_themes = array_filter($themes, static fn (array $theme): bool => trim($
   .ppds-bar-track { display: block; height: .75rem; overflow: hidden; background: #e9ecef; border-radius: 1rem; }
   .ppds-bar-fill { display: block; height: 100%; background: #0d6efd; }
   .ppds-bar-value { min-width: 2rem; text-align: right; }
+  .ppds-generation-count { min-width: 9rem; }
+  .ppds-generation-count .ppds-bar-track { margin-bottom: .25rem; }
 </style>
 <div class="ppds-stat-title">
   <h2 class="wt-page-title mb-0"><?= e($title) ?></h2>
