@@ -109,6 +109,7 @@ trait PpdsStatisticsTrait
     private function ppdsStatisticsData(Tree $tree): array
     {
         $data = [
+            'hero' => [],
             'cards' => [],
             'given_names' => [],
             'surnames' => [],
@@ -129,6 +130,7 @@ trait PpdsStatisticsTrait
             'sources_by_century' => null,
             'completeness_matrix' => null,
             'birth_calendar' => null,
+            'lifespan_distribution' => null,
         ];
         $needs_records = false;
 
@@ -162,33 +164,10 @@ trait PpdsStatisticsTrait
             }
         }
 
-        if ($this->ppdsStatisticsCanView('individuals')) {
-            $data['cards'][] = [
-                'label' => 'Personnes',
-                'value' => I18N::number(count($individuals)),
-                'detail' => 'Fiches visibles avec vos droits.',
-            ];
-        }
-
-        if ($this->ppdsStatisticsCanView('families')) {
-            $data['cards'][] = [
-                'label' => 'Familles',
-                'value' => I18N::number(count($families)),
-                'detail' => 'Familles visibles avec vos droits.',
-            ];
-        }
-
-        if ($needs_generations) {
-            $data['cards'][] = [
-                'label' => 'Générations',
-                'value' => I18N::number($this->ppdsStatisticsGenerations($generation_individuals ?? $individuals, $generation_families ?? $families)),
-                'detail' => $all_generations ? 'Nombre global agrégé, sans nom de personne.' : 'Profondeur calculée avec vos droits.',
-            ];
-        }
-
         if ($this->ppdsStatisticsCanView('ages')) {
             $this->ppdsStatisticsAddAgeCards($data['cards'], $individuals, $families);
             $data['parental_ages'] = $this->ppdsStatisticsParentalAges($individuals, $families);
+            $data['lifespan_distribution'] = $this->ppdsStatisticsLifespanDistribution($individuals);
         }
 
         if ($this->ppdsStatisticsCanView('names')) {
@@ -251,6 +230,49 @@ trait PpdsStatisticsTrait
             $data['childless'] = $this->ppdsStatisticsChildless($individuals, $families);
         }
 
+        $hero = [];
+
+        if ($this->ppdsStatisticsCanView('individuals')) {
+            $demographics = $this->ppdsStatisticsDemographics($individuals);
+            $hero[] = [
+                'label' => 'Personnes',
+                'value' => I18N::number(count($individuals)),
+                'detail' => 'Fiches visibles avec vos droits.',
+            ];
+            $hero[] = [
+                'label' => 'Vivants / décédés',
+                'value' => I18N::number($demographics['living']) . ' / ' . I18N::number($demographics['deceased']),
+                'detail' => 'Hommes : ' . I18N::number($demographics['sex']['M']) . ' · Femmes : ' . I18N::number($demographics['sex']['F']) . ' · Inconnu : ' . I18N::number($demographics['sex']['U']),
+            ];
+        }
+
+        if ($this->ppdsStatisticsCanView('families')) {
+            $hero[] = [
+                'label' => 'Familles',
+                'value' => I18N::number(count($families)),
+                'detail' => 'Familles visibles avec vos droits.',
+            ];
+        }
+
+        if ($needs_generations) {
+            $hero[] = [
+                'label' => 'Générations',
+                'value' => I18N::number($this->ppdsStatisticsGenerations($generation_individuals ?? $individuals, $generation_families ?? $families)),
+                'detail' => $all_generations ? 'Nombre global agrégé, sans nom de personne.' : 'Profondeur calculée avec vos droits.',
+            ];
+        }
+
+        if ($this->ppdsStatisticsCanView('sources') && isset($data['sources_detail'])) {
+            $sources = $data['sources_detail'];
+            $hero[] = [
+                'label' => 'Fiches sourcées',
+                'value' => I18N::number($sources['individual_sourced']) . ' / ' . I18N::number($sources['individual_total']),
+                'detail' => $sources['individual_rate'] . ' % avec au moins une source.',
+            ];
+        }
+
+        $data['hero'] = $hero;
+
         return $data;
     }
 
@@ -291,6 +313,8 @@ trait PpdsStatisticsTrait
             $name = $this->ppdsStatisticsName($gedcom);
             $birth = $this->ppdsStatisticsEvent($gedcom, 'BIRT');
             $death = $this->ppdsStatisticsEvent($gedcom, 'DEAT');
+            $burial = $this->ppdsStatisticsEvent($gedcom, 'BURI');
+            $cremation = $this->ppdsStatisticsEvent($gedcom, 'CREM');
             $source_count = $this->ppdsStatisticsSourceCount($gedcom);
             $parent_families = $this->ppdsStatisticsLinks($gedcom, ['FAMC']);
             $spouse_families = $this->ppdsStatisticsLinks($gedcom, ['FAMS']);
@@ -313,6 +337,10 @@ trait PpdsStatisticsTrait
                 'death_source' => $death['source'],
                 'death_gps' => $death['gps'],
                 'death_events' => $death['events'],
+                'burial' => $burial['date'],
+                'burial_events' => $burial['events'],
+                'cremation' => $cremation['date'],
+                'cremation_events' => $cremation['events'],
                 'occupation' => $this->ppdsStatisticsOccupation($gedcom),
                 'source' => $source_count > 0,
                 'source_count' => $source_count,
@@ -574,6 +602,101 @@ trait PpdsStatisticsTrait
         $days = $event->julianDay() - $birth->julianDay();
 
         return $days < 0 ? null : $days / 365.25;
+    }
+
+    private function ppdsStatisticsIsLiving(array $person): bool
+    {
+        foreach (['death_events', 'burial_events', 'cremation_events'] as $key) {
+            if (!empty($person[$key])) {
+                return false;
+            }
+        }
+
+        foreach (['death', 'burial', 'cremation'] as $key) {
+            if (($person[$key] ?? null) !== null) {
+                return false;
+            }
+        }
+
+        $birth = $person['birth'] ?? null;
+
+        if ($birth === null || !$birth->isOK()) {
+            return true;
+        }
+
+        $birth_year = $birth->gregorianYear();
+
+        if ($birth_year <= 0) {
+            return true;
+        }
+
+        $maximum_age = defined(self::class . '::MAX_LIVING_AGE') ? (int) constant(self::class . '::MAX_LIVING_AGE') : 110;
+
+        return ((int) date('Y') - $birth_year) <= $maximum_age;
+    }
+
+    private function ppdsStatisticsDemographics(array $individuals): array
+    {
+        $sex = ['M' => 0, 'F' => 0, 'U' => 0];
+        $living = 0;
+        $deceased = 0;
+
+        foreach ($individuals as $person) {
+            $sex_key = $person['sex'] ?? 'U';
+
+            if (!isset($sex[$sex_key])) {
+                $sex_key = 'U';
+            }
+
+            $sex[$sex_key]++;
+
+            if ($this->ppdsStatisticsIsLiving($person)) {
+                $living++;
+            } else {
+                $deceased++;
+            }
+        }
+
+        return ['sex' => $sex, 'living' => $living, 'deceased' => $deceased, 'total' => count($individuals)];
+    }
+
+    private function ppdsStatisticsLifespanDistribution(array $individuals): array
+    {
+        $bands = [
+            ['label' => '0–4 ans', 'min' => 0, 'max' => 5],
+            ['label' => '5–17 ans', 'min' => 5, 'max' => 18],
+            ['label' => '18–39 ans', 'min' => 18, 'max' => 40],
+            ['label' => '40–59 ans', 'min' => 40, 'max' => 60],
+            ['label' => '60–79 ans', 'min' => 60, 'max' => 80],
+            ['label' => '80 ans ou plus', 'min' => 80, 'max' => 121],
+        ];
+        $counts = array_fill(0, count($bands), 0);
+        $total = 0;
+
+        foreach ($individuals as $person) {
+            $age = $this->ppdsStatisticsAge($person['birth'] ?? null, $person['death'] ?? null);
+
+            if ($age === null || $age < 0 || $age > 120) {
+                continue;
+            }
+
+            $total++;
+
+            foreach ($bands as $index => $band) {
+                if ($age >= $band['min'] && $age < $band['max']) {
+                    $counts[$index]++;
+                    break;
+                }
+            }
+        }
+
+        $rows = [];
+
+        foreach ($bands as $index => $band) {
+            $rows[] = ['label' => $band['label'], 'value' => $counts[$index]];
+        }
+
+        return ['rows' => $rows, 'total' => $total, 'sufficient' => $total >= 5];
     }
 
     private function ppdsStatisticsMarriageAges(array $families, array $individuals): array
@@ -991,6 +1114,7 @@ trait PpdsStatisticsTrait
                 'total' => $total,
                 'sourced' => $sourced,
                 'rate' => $this->ppdsStatisticsRate($sourced, $total),
+                'sufficient' => $total >= 5,
             ];
         }
 
@@ -1330,6 +1454,7 @@ trait PpdsStatisticsTrait
                 'label' => 'Génération ' . $generation,
                 'total' => count($values),
                 'average' => round(array_sum($values) / count($values), 1),
+                'sufficient' => count($values) >= 5,
             ];
         }
 

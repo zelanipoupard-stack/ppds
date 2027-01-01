@@ -110,14 +110,23 @@
   <section class="mt-4">
     <div class="ppds-stat-title">
       <h3 class="h5 mb-0">Sources par siècle</h3>
-      <?php $ppdsNote('sources-century', 'Part des fiches avec au moins une source, groupée selon le siècle de naissance.'); ?>
+      <?php $ppdsNote('sources-century', 'Part des fiches avec au moins une source, groupée selon le siècle de naissance. Les siècles avec moins de cinq fiches sont signalés comme insuffisants.'); ?>
     </div>
     <div class="table-responsive">
       <table class="table table-sm">
         <thead><tr><th>Siècle de naissance</th><th>Fiches</th><th>Sourcées</th><th>Taux</th></tr></thead>
         <tbody>
           <?php foreach ($statistics['sources_by_century'] as $row) : ?>
-            <tr><th><?= e($row['label']) ?></th><td><?= e($row['total']) ?></td><td><?= e($row['sourced']) ?></td><td><?= e($row['rate']) ?> %</td></tr>
+            <tr>
+              <th><?= e($row['label']) ?></th>
+              <td><?= e($row['total']) ?></td>
+              <td><?= e($row['sourced']) ?></td>
+              <?php if (!empty($row['sufficient'])) : ?>
+                <td><?= e($row['rate']) ?> %</td>
+              <?php else : ?>
+                <td><span class="text-muted">Données insuffisantes (5 minimum)</span></td>
+              <?php endif; ?>
+            </tr>
           <?php endforeach ?>
         </tbody>
       </table>
