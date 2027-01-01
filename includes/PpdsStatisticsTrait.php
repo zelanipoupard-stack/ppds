@@ -111,11 +111,20 @@ trait PpdsStatisticsTrait
             'places' => null,
             'durable_marriages' => null,
             'health' => null,
+            'quality' => null,
+            'sources_detail' => null,
+            'branches_detail' => null,
+            'same_name_marriages' => null,
+            'names_by_century' => null,
+            'local_names' => null,
+            'spouse_counts' => null,
+            'grandparent_ages' => null,
+            'childless' => null,
         ];
         $needs_records = false;
 
-        foreach (['individuals', 'families', 'ages', 'names', 'calendar', 'places', 'marriages', 'health'] as $key) {
-            if ($this->ppdsStatisticsCanView($key)) {
+        foreach (array_keys(self::STATISTICS_VISIBILITY_DEFAULTS) as $key) {
+            if ($key !== 'generations' && $this->ppdsStatisticsCanView($key)) {
                 $needs_records = true;
                 break;
             }
@@ -193,6 +202,42 @@ trait PpdsStatisticsTrait
             $data['health'] = $this->ppdsStatisticsHealth($individuals, $families);
         }
 
+        if ($this->ppdsStatisticsCanView('quality')) {
+            $data['quality'] = $this->ppdsStatisticsQuality($individuals, $families);
+        }
+
+        if ($this->ppdsStatisticsCanView('sources')) {
+            $data['sources_detail'] = $this->ppdsStatisticsSources($individuals, $families);
+        }
+
+        if ($this->ppdsStatisticsCanView('branches')) {
+            $data['branches_detail'] = $this->ppdsStatisticsBranches($individuals, $families);
+        }
+
+        if ($this->ppdsStatisticsCanView('same_name')) {
+            $data['same_name_marriages'] = $this->ppdsStatisticsSameNameMarriages($individuals, $families);
+        }
+
+        if ($this->ppdsStatisticsCanView('names_sex')) {
+            $data['names_by_century'] = $this->ppdsStatisticsNamesByCentury($individuals);
+        }
+
+        if ($this->ppdsStatisticsCanView('local')) {
+            $data['local_names'] = $this->ppdsStatisticsLocalNames($individuals);
+        }
+
+        if ($this->ppdsStatisticsCanView('spouses')) {
+            $data['spouse_counts'] = $this->ppdsStatisticsSpouseCounts($individuals, $families);
+        }
+
+        if ($this->ppdsStatisticsCanView('grand_age')) {
+            $data['grandparent_ages'] = $this->ppdsStatisticsGrandparentAges($individuals, $families);
+        }
+
+        if ($this->ppdsStatisticsCanView('childless')) {
+            $data['childless'] = $this->ppdsStatisticsChildless($individuals, $families);
+        }
+
         return $data;
     }
 
@@ -233,19 +278,34 @@ trait PpdsStatisticsTrait
             $name = $this->ppdsStatisticsName($gedcom);
             $birth = $this->ppdsStatisticsEvent($gedcom, 'BIRT');
             $death = $this->ppdsStatisticsEvent($gedcom, 'DEAT');
+            $source_count = $this->ppdsStatisticsSourceCount($gedcom);
+            $parent_families = $this->ppdsStatisticsLinks($gedcom, ['FAMC']);
+            $spouse_families = $this->ppdsStatisticsLinks($gedcom, ['FAMS']);
 
             $individuals[$xref] = [
                 'xref' => $xref,
                 'name' => $name['full'],
                 'given' => $name['given'],
                 'surname' => $name['surname'],
+                'sex' => $this->ppdsStatisticsSex($gedcom),
                 'birth' => $birth['date'],
+                'birth_date_text' => $birth['date_text'],
                 'birth_place' => $birth['place'],
+                'birth_source' => $birth['source'],
+                'birth_gps' => $birth['gps'],
+                'birth_events' => $birth['events'],
                 'death' => $death['date'],
+                'death_date_text' => $death['date_text'],
                 'death_place' => $death['place'],
+                'death_source' => $death['source'],
+                'death_gps' => $death['gps'],
+                'death_events' => $death['events'],
                 'occupation' => $this->ppdsStatisticsOccupation($gedcom),
-                'source' => preg_match('/\n[1-9] SOUR(?:\s|$)/', $gedcom) === 1,
-                'family_links' => $this->ppdsStatisticsLinks($gedcom, ['FAMC', 'FAMS']),
+                'source' => $source_count > 0,
+                'source_count' => $source_count,
+                'parent_families' => $parent_families,
+                'spouse_families' => $spouse_families,
+                'family_links' => array_values(array_unique(array_merge($parent_families, $spouse_families))),
             ];
         }
 
@@ -265,7 +325,11 @@ trait PpdsStatisticsTrait
                 'wife' => $this->ppdsStatisticsLink($gedcom, 'WIFE'),
                 'children' => $this->ppdsStatisticsLinks($gedcom, ['CHIL']),
                 'marriage' => $marriage['date'],
+                'marriage_date_text' => $marriage['date_text'],
                 'marriage_place' => $marriage['place'],
+                'marriage_source' => $marriage['source'],
+                'marriage_gps' => $marriage['gps'],
+                'marriage_events' => $marriage['events'],
             ];
         }
 
@@ -307,9 +371,23 @@ trait PpdsStatisticsTrait
         return '';
     }
 
+    private function ppdsStatisticsSex(string $gedcom): string
+    {
+        if (preg_match('/\n1 SEX\s+([MFU])/i', $gedcom, $match) === 1) {
+            return strtoupper($match[1]);
+        }
+
+        return 'U';
+    }
+
+    private function ppdsStatisticsSourceCount(string $gedcom): int
+    {
+        return preg_match_all('/^[1-9] SOUR(?:\s|$)/m', $gedcom, $matches) ?: 0;
+    }
+
     private function ppdsStatisticsEvent(string $gedcom, string $tag): array
     {
-        $result = ['date' => null, 'place' => ''];
+        $result = ['date' => null, 'date_text' => '', 'place' => '', 'source' => false, 'gps' => false, 'events' => []];
         $pattern = '/\n1 ' . preg_quote($tag, '/') . '\b(.*?)(?=\n[01] |\z)/ms';
 
         if (preg_match_all($pattern, $gedcom, $matches, PREG_SET_ORDER) === false) {
@@ -318,24 +396,36 @@ trait PpdsStatisticsTrait
 
         foreach ($matches as $match) {
             $block = $match[1];
-            $date = null;
-            $place = '';
+            $event = [
+                'date' => null,
+                'date_text' => '',
+                'place' => '',
+                'source' => preg_match('/^[2-9] SOUR(?:\s|$)/m', $block) === 1,
+                'gps' => preg_match('/^[2-9] LATI\s+\S+/m', $block) === 1 && preg_match('/^[2-9] LONG\s+\S+/m', $block) === 1,
+            ];
 
             if (preg_match('/\n2 DATE\s+([^\r\n]+)/', $block, $date_match) === 1) {
-                $date = new Date(trim($date_match[1]));
+                $event['date_text'] = trim($date_match[1]);
+                $event['date'] = new Date($event['date_text']);
             }
 
             if (preg_match('/\n2 PLAC\s+([^\r\n]+)/', $block, $place_match) === 1) {
-                $place = trim($place_match[1]);
+                $event['place'] = trim($place_match[1]);
             }
 
-            if ($date !== null && ($result['date'] === null || (!$result['date']->isOK() && $date->isOK()))) {
-                $result['date'] = $date;
+            $result['events'][] = $event;
+
+            if ($event['date'] !== null && ($result['date'] === null || (!$result['date']->isOK() && $event['date']->isOK()))) {
+                $result['date'] = $event['date'];
+                $result['date_text'] = $event['date_text'];
             }
 
-            if ($result['place'] === '' && $place !== '') {
-                $result['place'] = $place;
+            if ($result['place'] === '' && $event['place'] !== '') {
+                $result['place'] = $event['place'];
             }
+
+            $result['source'] = $result['source'] || $event['source'];
+            $result['gps'] = $result['gps'] || $event['gps'];
         }
 
         return $result;
@@ -560,6 +650,148 @@ trait PpdsStatisticsTrait
         return $result;
     }
 
+    private function ppdsStatisticsQuality(array $individuals, array $families): array
+    {
+        $dates = [
+            'birth' => ['label' => 'Naissances', 'total' => 0, 'exact' => 0, 'year' => 0, 'approximate' => 0, 'missing' => 0],
+            'marriage' => ['label' => 'Mariages', 'total' => 0, 'exact' => 0, 'year' => 0, 'approximate' => 0, 'missing' => 0],
+            'death' => ['label' => 'Décès', 'total' => 0, 'exact' => 0, 'year' => 0, 'approximate' => 0, 'missing' => 0],
+        ];
+        $places = [
+            'birth' => ['label' => 'Naissances', 'total' => 0, 'without_place' => 0, 'located' => 0, 'without_gps' => 0],
+            'marriage' => ['label' => 'Mariages', 'total' => 0, 'without_place' => 0, 'located' => 0, 'without_gps' => 0],
+            'death' => ['label' => 'Décès', 'total' => 0, 'without_place' => 0, 'located' => 0, 'without_gps' => 0],
+        ];
+        $variants = [];
+
+        foreach ($this->ppdsStatisticsAllEvents($individuals, $families) as $event) {
+            $type = $event['type'];
+            $quality = $this->ppdsStatisticsDateQuality($event['date'] ?? null, (string) ($event['date_text'] ?? ''));
+            $dates[$type]['total']++;
+            $dates[$type][$quality]++;
+
+            $place = trim((string) ($event['place'] ?? ''));
+            $places[$type]['total']++;
+
+            if ($place === '') {
+                $places[$type]['without_place']++;
+                continue;
+            }
+
+            $places[$type]['located']++;
+
+            if (empty($event['gps'])) {
+                $places[$type]['without_gps']++;
+            }
+
+            $parts = $this->ppdsStatisticsPlaceParts($place);
+            $commune = trim($parts[0] ?? '');
+            $key = $this->ppdsStatisticsNormalizePlace($commune);
+
+            if ($key === '') {
+                continue;
+            }
+
+            if (!isset($variants[$key])) {
+                $variants[$key] = ['label' => $commune, 'labels' => [], 'events' => 0];
+            }
+
+            $variants[$key]['events']++;
+            $variants[$key]['labels'][$commune] = ($variants[$key]['labels'][$commune] ?? 0) + 1;
+        }
+
+        foreach ($dates as &$row) {
+            foreach (['exact', 'year', 'approximate', 'missing'] as $quality) {
+                $row[$quality . '_rate'] = $this->ppdsStatisticsRate($row[$quality], $row['total']);
+            }
+        }
+        unset($row);
+
+        foreach ($places as &$row) {
+            $row['without_place_rate'] = $this->ppdsStatisticsRate($row['without_place'], $row['total']);
+            $row['without_gps_rate'] = $this->ppdsStatisticsRate($row['without_gps'], $row['located']);
+        }
+        unset($row);
+
+        $variant_rows = [];
+
+        foreach ($variants as $row) {
+            if (count($row['labels']) < 2) {
+                continue;
+            }
+
+            $labels = [];
+
+            foreach ($row['labels'] as $label => $count) {
+                $labels[] = ['label' => $label, 'value' => $count];
+            }
+
+            usort($labels, static fn (array $a, array $b): int => $b['value'] <=> $a['value'] ?: strcmp($a['label'], $b['label']));
+            $variant_rows[] = [
+                'label' => $labels[0]['label'],
+                'variants' => array_slice($labels, 0, 5),
+                'events' => $row['events'],
+            ];
+        }
+
+        usort($variant_rows, static fn (array $a, array $b): int => $b['events'] <=> $a['events']);
+
+        return [
+            'dates' => array_values($dates),
+            'places' => array_values($places),
+            'variants' => array_slice($variant_rows, 0, 5),
+        ];
+    }
+
+    private function ppdsStatisticsSources(array $individuals, array $families): array
+    {
+        $events = [
+            'birth' => ['label' => 'Naissances', 'total' => 0, 'sourced' => 0],
+            'marriage' => ['label' => 'Mariages', 'total' => 0, 'sourced' => 0],
+            'death' => ['label' => 'Décès', 'total' => 0, 'sourced' => 0],
+        ];
+        $individual_sourced = 0;
+        $source_count = 0;
+
+        foreach ($individuals as $person) {
+            $count = (int) ($person['source_count'] ?? 0);
+
+            if ($count === 0 && !empty($person['source'])) {
+                $count = 1;
+            }
+
+            $source_count += $count;
+
+            if ($count > 0 || !empty($person['source'])) {
+                $individual_sourced++;
+            }
+        }
+
+        foreach ($this->ppdsStatisticsAllEvents($individuals, $families) as $event) {
+            $type = $event['type'];
+            $events[$type]['total']++;
+
+            if (!empty($event['source'])) {
+                $events[$type]['sourced']++;
+            }
+        }
+
+        foreach ($events as &$row) {
+            $row['rate'] = $this->ppdsStatisticsRate($row['sourced'], $row['total']);
+        }
+        unset($row);
+
+        $total = count($individuals);
+
+        return [
+            'events' => array_values($events),
+            'individual_total' => $total,
+            'individual_sourced' => $individual_sourced,
+            'individual_rate' => $this->ppdsStatisticsRate($individual_sourced, $total),
+            'average_sources' => $total > 0 ? round($source_count / $total, 2) : 0.0,
+        ];
+    }
+
     private function ppdsStatisticsPlaces(array $individuals, array $families): array
     {
         $usage = [];
@@ -661,6 +893,153 @@ trait PpdsStatisticsTrait
         return $result;
     }
 
+    private function ppdsStatisticsAllEvents(array $individuals, array $families): array
+    {
+        $events = [];
+
+        foreach ($individuals as $person) {
+            foreach (['birth', 'death'] as $type) {
+                foreach ($this->ppdsStatisticsPersonEvents($person, $type) as $event) {
+                    $event['type'] = $type;
+                    $events[] = $event;
+                }
+            }
+        }
+
+        foreach ($families as $family) {
+            foreach ($this->ppdsStatisticsFamilyEvents($family) as $event) {
+                $event['type'] = 'marriage';
+                $events[] = $event;
+            }
+        }
+
+        return $events;
+    }
+
+    private function ppdsStatisticsPersonEvents(array $person, string $type): array
+    {
+        $key = $type . '_events';
+
+        if (!empty($person[$key]) && is_array($person[$key])) {
+            return $person[$key];
+        }
+
+        $date = $person[$type] ?? null;
+        $place = $person[$type . '_place'] ?? '';
+
+        if ($date === null && $place === '') {
+            return [];
+        }
+
+        return [[
+            'date' => $date,
+            'date_text' => $person[$type . '_date_text'] ?? '',
+            'place' => $place,
+            'source' => (bool) ($person[$type . '_source'] ?? false),
+            'gps' => (bool) ($person[$type . '_gps'] ?? false),
+        ]];
+    }
+
+    private function ppdsStatisticsFamilyEvents(array $family): array
+    {
+        if (!empty($family['marriage_events']) && is_array($family['marriage_events'])) {
+            return $family['marriage_events'];
+        }
+
+        $date = $family['marriage'] ?? null;
+        $place = $family['marriage_place'] ?? '';
+
+        if ($date === null && $place === '') {
+            return [];
+        }
+
+        return [[
+            'date' => $date,
+            'date_text' => $family['marriage_date_text'] ?? '',
+            'place' => $place,
+            'source' => (bool) ($family['marriage_source'] ?? false),
+            'gps' => (bool) ($family['marriage_gps'] ?? false),
+        ]];
+    }
+
+    private function ppdsStatisticsDateQuality(?Date $date, string $text): string
+    {
+        if ($date === null || !$date->isOK()) {
+            return 'missing';
+        }
+
+        $text = mb_strtoupper(trim($text));
+
+        if (preg_match('/^\d{1,2}\s+[A-Z]{3}\s+\d{4}$/', $text) === 1 && $date->minimumJulianDay() === $date->maximumJulianDay()) {
+            return 'exact';
+        }
+
+        if (preg_match('/^\d{4}$/', $text) === 1) {
+            return 'year';
+        }
+
+        return 'approximate';
+    }
+
+    private function ppdsStatisticsRate(int $value, int $total): float
+    {
+        return $total > 0 ? round(100 * $value / $total, 1) : 0.0;
+    }
+
+    private function ppdsStatisticsNormalizePlace(string $place): string
+    {
+        $place = mb_strtolower(trim($place));
+        $place = str_replace(
+            ['à', 'â', 'ä', 'á', 'ã', 'å', 'ç', 'è', 'é', 'ê', 'ë', 'ì', 'í', 'î', 'ï', 'ñ', 'ò', 'ó', 'ô', 'ö', 'õ', 'ù', 'ú', 'û', 'ü', 'ý', 'ÿ', 'œ', 'æ'],
+            ['a', 'a', 'a', 'a', 'a', 'a', 'c', 'e', 'e', 'e', 'e', 'i', 'i', 'i', 'i', 'n', 'o', 'o', 'o', 'o', 'o', 'u', 'u', 'u', 'u', 'y', 'y', 'oe', 'ae'],
+            $place
+        );
+        $place = preg_replace('/[^a-z0-9]+/u', ' ', $place) ?? $place;
+        $place = preg_replace('/\bst\b/u', 'saint', $place) ?? $place;
+        $place = preg_replace('/\bste\b/u', 'sainte', $place) ?? $place;
+
+        return trim((string) preg_replace('/\s+/u', ' ', $place));
+    }
+
+    private function ppdsStatisticsRelations(array $individuals, array $families): array
+    {
+        $parents = array_fill_keys(array_keys($individuals), []);
+        $children = array_fill_keys(array_keys($individuals), []);
+
+        foreach ($families as $family) {
+            $spouses = array_unique(array_filter(
+                [$family['husband'], $family['wife']],
+                static fn (?string $xref): bool => $xref !== null && isset($individuals[$xref])
+            ));
+            $family_children = array_filter(
+                $family['children'],
+                static fn (string $xref): bool => isset($individuals[$xref])
+            );
+
+            foreach ($family_children as $child) {
+                foreach ($spouses as $parent) {
+                    if ($child === $parent) {
+                        continue;
+                    }
+
+                    $parents[$child][$parent] = true;
+                    $children[$parent][$child] = true;
+                }
+            }
+        }
+
+        return ['parents' => $parents, 'children' => $children];
+    }
+
+    private function ppdsStatisticsExactDay(?Date $date): ?int
+    {
+        if ($date === null || !$date->isOK() || $date->minimumJulianDay() !== $date->maximumJulianDay()) {
+            return null;
+        }
+
+        return $date->julianDay();
+    }
+
     private function ppdsStatisticsDurableMarriages(array $individuals, array $families): array
     {
         $durations = [];
@@ -723,6 +1102,160 @@ trait PpdsStatisticsTrait
         ];
     }
 
+    private function ppdsStatisticsBranches(array $individuals, array $families): array
+    {
+        $relations = $this->ppdsStatisticsRelations($individuals, $families);
+        $roots = [];
+
+        foreach ($individuals as $person) {
+            $xref = $person['xref'];
+
+            if (($relations['parents'][$xref] ?? []) === [] && ($relations['children'][$xref] ?? []) !== []) {
+                $roots[] = $xref;
+            }
+        }
+
+        sort($roots);
+        $rows = [];
+        $limited = false;
+        $total_visited = 0;
+
+        foreach ($roots as $root) {
+            if (count($rows) >= 50 || $total_visited >= 100000) {
+                $limited = true;
+                break;
+            }
+
+            $visited = [$root => true];
+            $queue = [$root];
+            $members = [$root];
+            $too_large = false;
+
+            for ($i = 0; $i < count($queue); $i++) {
+                $current = $queue[$i];
+
+                foreach (array_keys($relations['children'][$current] ?? []) as $child) {
+                    if (isset($visited[$child])) {
+                        continue;
+                    }
+
+                    $visited[$child] = true;
+                    $queue[] = $child;
+                    $members[] = $child;
+
+                    if (count($visited) > 10000) {
+                        $too_large = true;
+                        break 2;
+                    }
+                }
+            }
+
+            $total_visited += count($visited);
+
+            if ($total_visited > 100000) {
+                $limited = true;
+                break;
+            }
+
+            if ($too_large) {
+                $limited = true;
+                continue;
+            }
+
+            $sourced = 0;
+
+            foreach ($members as $xref) {
+                $person = $individuals[$xref];
+
+                if (!empty($person['source']) || (int) ($person['source_count'] ?? 0) > 0) {
+                    $sourced++;
+                }
+            }
+
+            $total = count($members);
+            $rows[] = [
+                'label' => 'Branche ' . (count($rows) + 1),
+                'total' => $total,
+                'sourced' => $sourced,
+                'source_rate' => $this->ppdsStatisticsRate($sourced, $total),
+            ];
+        }
+
+        usort($rows, static function (array $a, array $b): int {
+            $rate = $b['source_rate'] <=> $a['source_rate'];
+
+            return $rate !== 0 ? $rate : $b['total'] <=> $a['total'];
+        });
+
+        return ['rows' => array_slice($rows, 0, 5), 'limited' => $limited];
+    }
+
+    private function ppdsStatisticsSameNameMarriages(array $individuals, array $families): array
+    {
+        $total = 0;
+        $same = 0;
+
+        foreach ($families as $family) {
+            $husband = $family['husband'] !== null ? ($individuals[$family['husband']] ?? null) : null;
+            $wife = $family['wife'] !== null ? ($individuals[$family['wife']] ?? null) : null;
+
+            if ($husband === null || $wife === null) {
+                continue;
+            }
+
+            $total++;
+            $husband_name = $this->ppdsStatisticsNormalizeName($husband['surname']);
+            $wife_name = $this->ppdsStatisticsNormalizeName($wife['surname']);
+
+            if ($husband_name !== '' && $husband_name === $wife_name) {
+                $same++;
+            }
+        }
+
+        return ['total' => $total, 'same' => $same, 'rate' => $this->ppdsStatisticsRate($same, $total)];
+    }
+
+    private function ppdsStatisticsNormalizeName(string $name): string
+    {
+        return trim((string) preg_replace('/\s+/u', ' ', mb_strtoupper(trim($name))));
+    }
+
+    private function ppdsStatisticsNamesByCentury(array $individuals): array
+    {
+        $groups = [];
+
+        foreach ($individuals as $person) {
+            $sex = $person['sex'] ?? 'U';
+            $birth = $person['birth'] ?? null;
+
+            if (!in_array($sex, ['M', 'F'], true) || $birth === null || !$birth->isOK()) {
+                continue;
+            }
+
+            $year = $birth->gregorianYear();
+
+            if ($year <= 0) {
+                continue;
+            }
+
+            $century = intdiv($year - 1, 100) + 1;
+            $groups[$century][$sex][] = $person;
+        }
+
+        ksort($groups);
+        $rows = [];
+
+        foreach ($groups as $century => $by_sex) {
+            $rows[] = [
+                'label' => $century === 1 ? '1er siècle' : $century . 'e siècle',
+                'male' => $this->ppdsStatisticsTopNames($by_sex['M'] ?? [], 'given'),
+                'female' => $this->ppdsStatisticsTopNames($by_sex['F'] ?? [], 'given'),
+            ];
+        }
+
+        return $rows;
+    }
+
     private function ppdsStatisticsFamilySpouses(array $family, array $individuals): array
     {
         $spouses = [];
@@ -749,6 +1282,179 @@ trait PpdsStatisticsTrait
         }
 
         return $children;
+    }
+
+    private function ppdsStatisticsLocalNames(array $individuals): array
+    {
+        $communes = [];
+
+        foreach ($individuals as $person) {
+            $given = trim($person['given'] ?? '');
+            $place = trim($person['birth_place'] ?? '');
+
+            if ($given === '' || $place === '') {
+                continue;
+            }
+
+            $parts = $this->ppdsStatisticsPlaceParts($place);
+            $commune = trim($parts[0] ?? '');
+            $key = $this->ppdsStatisticsNormalizePlace($commune);
+            $name_key = $this->ppdsStatisticsNormalizeName($given);
+
+            if ($key === '' || $name_key === '') {
+                continue;
+            }
+
+            if (!isset($communes[$key])) {
+                $communes[$key] = ['label' => $commune, 'total' => 0, 'names' => []];
+            }
+
+            $communes[$key]['total']++;
+
+            if (!isset($communes[$key]['names'][$name_key])) {
+                $communes[$key]['names'][$name_key] = ['label' => $given, 'value' => 0];
+            }
+
+            $communes[$key]['names'][$name_key]['value']++;
+        }
+
+        foreach ($communes as &$row) {
+            $names = array_values($row['names']);
+            usort($names, static function (array $a, array $b): int {
+                $value = $b['value'] <=> $a['value'];
+
+                return $value !== 0 ? $value : strcmp($a['label'], $b['label']);
+            });
+            $row['names'] = array_slice($names, 0, 3);
+        }
+        unset($row);
+
+        usort($communes, static fn (array $a, array $b): int => $b['total'] <=> $a['total']);
+
+        return array_slice(array_values($communes), 0, 5);
+    }
+
+    private function ppdsStatisticsSpouseCounts(array $individuals, array $families): array
+    {
+        $counts = array_fill_keys(array_keys($individuals), 0);
+
+        foreach ($families as $family) {
+            $seen = [];
+
+            foreach (['husband', 'wife'] as $key) {
+                $xref = $family[$key];
+
+                if ($xref === null || !isset($individuals[$xref]) || isset($seen[$xref])) {
+                    continue;
+                }
+
+                $seen[$xref] = true;
+                $counts[$xref]++;
+            }
+        }
+
+        $without = 0;
+        $one = 0;
+        $two = 0;
+        $three_plus = 0;
+        $sum = 0;
+
+        foreach ($counts as $count) {
+            $sum += $count;
+
+            if ($count === 0) {
+                $without++;
+            } elseif ($count === 1) {
+                $one++;
+            } elseif ($count === 2) {
+                $two++;
+            } else {
+                $three_plus++;
+            }
+        }
+
+        $total = count($individuals);
+        $with_spouse = $total - $without;
+
+        return [
+            'total' => $total,
+            'without' => $without,
+            'one' => $one,
+            'two' => $two,
+            'three_plus' => $three_plus,
+            'average' => $with_spouse > 0 ? round($sum / $with_spouse, 2) : 0.0,
+        ];
+    }
+
+    private function ppdsStatisticsGrandparentAges(array $individuals, array $families): array
+    {
+        $relations = $this->ppdsStatisticsRelations($individuals, $families);
+        $ages = [];
+        $seen = [];
+
+        foreach ($individuals as $child) {
+            $child_day = $this->ppdsStatisticsExactDay($child['birth'] ?? null);
+
+            if ($child_day === null) {
+                continue;
+            }
+
+            foreach (array_keys($relations['parents'][$child['xref']] ?? []) as $parent_xref) {
+                foreach (array_keys($relations['parents'][$parent_xref] ?? []) as $grandparent_xref) {
+                    if ($grandparent_xref === $child['xref']) {
+                        continue;
+                    }
+
+                    $key = $child['xref'] . '|' . $parent_xref . '|' . $grandparent_xref;
+
+                    if (isset($seen[$key])) {
+                        continue;
+                    }
+
+                    $seen[$key] = true;
+                    $grandparent_day = $this->ppdsStatisticsExactDay($individuals[$grandparent_xref]['birth'] ?? null);
+
+                    if ($grandparent_day === null) {
+                        continue;
+                    }
+
+                    $age = ($child_day - $grandparent_day) / 365.25;
+
+                    if ($age >= 30 && $age <= 110) {
+                        $ages[] = $age;
+                    }
+                }
+            }
+        }
+
+        $total = count($ages);
+
+        return [
+            'total' => $total,
+            'average' => $total > 0 ? round(array_sum($ages) / $total, 1) : 0.0,
+            'minimum' => $total > 0 ? round(min($ages), 1) : 0.0,
+            'maximum' => $total > 0 ? round(max($ages), 1) : 0.0,
+        ];
+    }
+
+    private function ppdsStatisticsChildless(array $individuals, array $families): array
+    {
+        $relations = $this->ppdsStatisticsRelations($individuals, $families);
+        $without = 0;
+
+        foreach ($individuals as $person) {
+            if (($relations['children'][$person['xref']] ?? []) === []) {
+                $without++;
+            }
+        }
+
+        $total = count($individuals);
+
+        return [
+            'total' => $total,
+            'without' => $without,
+            'rate' => $this->ppdsStatisticsRate($without, $total),
+        ];
     }
 
     private function ppdsStatisticsHealth(array $individuals, array $families): array
